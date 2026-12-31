@@ -19,6 +19,9 @@ var seed_value: int
 ## Places kept free of giant plants, so that a landmark is in view. Set once,
 ## before any chunk is built.
 var clearings: Array[DVec3] = []
+## Blocks that DigField builds, as keys (face, x, y). Set before the chunks of
+## that place are built.
+var dig_blocks := {}
 const CLEARING_M := 75.0
 ## The look of each region, set once by Regions before any chunk is built:
 ## {"centre": Vector3, "tone": Color, "amount": float, "land": String, "plants": Dictionary}.

@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "atosvoxel_init"
+compatibility_minimum = "4.8"
+
+[libraries]
+linux.debug.x86_64 = "bin/libatosvoxel.so"
+linux.release.x86_64 = "bin/libatosvoxel.so"
+windows.debug.x86_64 = "bin/atosvoxel.dll"
+windows.release.x86_64 = "bin/atosvoxel.dll"

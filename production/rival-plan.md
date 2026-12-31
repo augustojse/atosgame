@@ -82,7 +82,7 @@ P8 limit: the planet has a 4 km radius, so the horizon hides far land from the g
 
 Design: `docs/architecture/adr-0003-digging-and-caves.md`. Start G1 now if no thread edits `chunk_builder.gd`.
 
-- [ ] **G1. Test** (_Taken by the thread "Build digging and caves test", 2026-12-31. Scheduled runs: do not start it._): one cave column and one dug hole on the planet, with a C++ mesher. Pass: no visible cracks, the frame and memory targets on the PC, and a Windows build. If it fails, record why and test Voxel Tools with a thin layer.
+- [ ] **G1. Test** (_Taken by the thread "Build digging and caves test", 2026-12-31. Scheduled runs: do not start it._ Built; it waits for `bash tools/dig_test.sh --gpu 1` on the PC.): one cave column and one dug hole on the planet, with a C++ mesher. Pass: no visible cracks, the frame and memory targets on the PC, and a Windows build. If it fails, record why and test Voxel Tools with a thin layer.
 - [ ] **G2. Density and edits** in `src/core/`: `ground_below`, the dig action, protected places, save and conversion of old saves. Unit tests.
 - [ ] **G3. Dig tool:** dig and fill with the cutter, a preview circle, sound and dust. Stone and ferrite go to the inventory. Needs P4. **Person.**
 - [ ] **G4. Co-op:** the host orders the edits. Test with 4 players, including a late join.

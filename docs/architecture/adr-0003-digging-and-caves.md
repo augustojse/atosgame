@@ -22,7 +22,8 @@ We write the mesher in C++ (GDExtension).
 |---|---|
 | Ground value | `density = height - altitude`, then caves, then each edit in order. Above zero is rock. |
 | Voxel columns | A column of small cells below one square of the finest terrain grid. It exists only if it holds a cave or a dig. |
-| Seams | The columns use the same horizontal points as the terrain mesh. Marching cubes puts border points on cell edges, so the borders can match. |
+| Seams | The sample grid follows the drawn terrain triangles. Without caves or digs, the mesh is the same surface. |
+| Mesher | Marching tetrahedra in `native/`. It needs no lookup tables. |
 | Height field | The terrain chunk leaves out the squares that have a voxel column. |
 | Cell size | 1 m, flat shading. Test 0.75 m if holes look too coarse. |
 | Depth | 60 m below the surface. Hard rock below that. |
@@ -81,6 +82,16 @@ If step G1 fails, test Voxel Tools with a thin edit layer next. Its earlier test
 - The mesher needs a build for Linux and for Windows. CI must build both. `check.sh` must load the library.
 - Skitters and hoppers can fall into holes. The first version keeps them away from dug columns.
 - A player can get stuck in a hole. All dug walls are climbable, and "return to ship" still works.
+
+## Result in the cloud (2026-12-31, no graphics card)
+
+- Untouched blocks and dug blocks: the mesh is within 0.1 mm of the drawn terrain.
+- No gap pixels in 7 views. The same check finds a gap when a block is hidden.
+- The mesher takes 0.4 ms for one block (8 m x 8 cells, 26 layers, no caves). The sample grid takes 3.4 ms once.
+- The library compiles for Linux and, from Linux, for Windows. Nobody ran it on Windows.
+- Frame time and dig delay need the target PC. This computer draws in software.
+
+Pictures: `production/qa/evidence/dig-g1-hole.png` and `dig-g1-cave.png`.
 
 ## Test before the build (step G1)
 
