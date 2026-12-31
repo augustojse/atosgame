@@ -39,6 +39,10 @@ var _shown_from: DVec3
 var _dirty := true
 var _cell_queue: Array = []
 var _known_harvested := {}
+var _wanted_cells := {}
+var _cell_jobs: CellJobs
+## Computed plant cells that are not shown yet, as [cell, result].
+var _ready_cells: Array = []
 
 
 func setup(game: GameSim) -> void:
@@ -52,6 +56,7 @@ func setup(game: GameSim) -> void:
 	_terrain_material.shader = preload("res://src/view/shaders/terrain.gdshader")
 	_water_material.shader = preload("res://src/view/shaders/water.gdshader")
 	_meshes = FloraMeshes.build_all()
+	_cell_jobs = CellJobs.new(_prepare_cell)
 
 
 ## Worker tasks use this node, so wait for them before it goes away.
@@ -59,6 +64,7 @@ func _exit_tree() -> void:
 	for n: Vector4i in _pending:
 		WorkerThreadPool.wait_for_task_completion(_pending[n])
 	_pending.clear()
+	_cell_jobs.wait_all()
 
 
 ## True when nothing is left to build for the current view.
@@ -69,7 +75,8 @@ func ground_cells() -> int:
 
 func is_settled() -> bool:
 	# `_dirty` means new chunks arrived and the next, finer level is not queued yet.
-	return not _dirty and _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty()
+	return not _dirty and _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty() \
+			and _cell_jobs.is_empty() and _ready_cells.is_empty()
 
 
 ## How many chunk builds are waiting or running.
@@ -239,11 +246,16 @@ func _update_plants(player_pos: DVec3) -> void:
 	if player_pos.distance_to(_scatter_at) > 12.0:
 		_scatter_at = player_pos.copy()
 		_want_cells(player_pos)
+	_ready_cells.append_array(_cell_jobs.finished())
 	var start := Time.get_ticks_usec()
-	while not _cell_queue.is_empty() and Time.get_ticks_usec() - start < PLANT_BUDGET_MS * 1000.0:
+	while not _ready_cells.is_empty() and Time.get_ticks_usec() - start < PLANT_BUDGET_MS * 1000.0:
+		var done: Array = _ready_cells.pop_front()
+		if _wanted_cells.has(done[0]) and not _cells.has(done[0]):
+			_add_cell(done[0], done[1])
+	while not _cell_queue.is_empty() and not _cell_jobs.is_full():
 		var next: Array = _cell_queue.pop_front()
-		if not _cells.has(next[1]):
-			_add_cell(next[1], next[2])
+		if not _cells.has(next[1]) and not _cell_jobs.has(next[1]):
+			_cell_jobs.start(next[1])
 
 
 ## Only the cell that lost or regrew an item is built again.
@@ -261,9 +273,9 @@ func _rebuild_harvested() -> void:
 	_known_harvested = sim.harvested.duplicate()
 	for cell: Vector4i in _cells.keys():
 		if changed.has(Quadtree.key(cell)):
-			var giant: bool = _cells[cell].giant
+			var prepared: Dictionary = _cells[cell].prepared
 			_drop_cell(cell)
-			_add_cell(cell, giant)
+			_add_cell(cell, prepared)
 
 
 func _want_cells(player_pos: DVec3) -> void:
@@ -276,15 +288,20 @@ func _want_cells(player_pos: DVec3) -> void:
 			wanted[cell] = true
 		for cell in Quadtree.nodes_near(planet, player_pos, small, SMALL_RANGE_M):
 			wanted[cell] = false
+	_wanted_cells = wanted
 	for cell: Vector4i in _cells.keys():
 		if not wanted.has(cell):
 			_drop_cell(cell)
 	_cell_queue.clear()
 	var ground := player_pos.normalized().scaled(planet.radius)
+	var waiting := {}
+	for done: Array in _ready_cells:
+		waiting[done[0]] = true
 	for cell: Vector4i in wanted:
 		var away := Quadtree.center_direction(cell).scaled(planet.radius).distance_to(ground)
 		if not _cells.has(cell):
-			_cell_queue.append([away, cell, wanted[cell]])
+			if not waiting.has(cell):
+				_cell_queue.append([away, cell])
 		elif wanted[cell]:
 			_set_trunks(_cells[cell], away < TRUNK_RANGE_M)
 	_cell_queue.sort()
@@ -316,9 +333,36 @@ func _drop_cell(cell: Vector4i) -> void:
 	_cells.erase(cell)
 
 
-func _add_cell(cell: Vector4i, giant: bool) -> void:
+## Runs on a worker thread: the plants of a cell and where they stand. It
+## includes harvested ones, so a cell can be built again without this work.
+func _prepare_cell(cell: Vector4i) -> Dictionary:
+	var giant := cell.y == Scatter.level_for(planet, Scatter.GIANT_CELL_M)
+	# Not _center(): its cache belongs to the main thread.
+	var middle := Quadtree.center_direction(cell)
+	var center := middle.scaled(planet.radius + planet.height(middle))
+	var crash := planet.surface_point(sim.spawn_dir)
+	var elder := planet.surface_point(sim.elder_dir)
+	var plants: Array = []
+	for item in Scatter.cell_items(planet, cell):
+		# Keep the crash site clear.
+		var ground: DVec3 = item.dir.scaled(planet.radius + item.height)
+		if ground.distance_to(crash) < (45.0 if giant else 6.0) or ground.distance_to(elder) < 45.0:
+			continue
+		var up: Vector3 = item.dir.to_v3()
+		var side: Vector3 = item.dir.tangent().to_v3()
+		var basis := Basis(up.cross(side), up, -side).orthonormalized().rotated(up, item.yaw)
+		var at := ground.sub(center).to_v3()
+		var trunk: Array = []
+		if giant:
+			trunk = [Transform3D(basis, at + up * 9.0), FloraMeshes.TRUNKS[item.kind] * item.scale]
+		plants.append([item, ground, Transform3D(basis.scaled_local(Vector3.ONE * item.scale), at), trunk])
+	return {"giant": giant, "center": center, "plants": plants}
+
+
+func _add_cell(cell: Vector4i, prepared: Dictionary) -> void:
 	FrameLog.add("plant cells built", 1)
-	var center := _center(cell)
+	var giant: bool = prepared.giant
+	var center: DVec3 = prepared.center
 	var holder := Node3D.new()
 	holder.position = center.sub(origin).to_v3()
 	add_child(holder)
@@ -326,28 +370,19 @@ func _add_cell(cell: Vector4i, giant: bool) -> void:
 	var by_kind := {}
 	var trunks: Array = []
 	var gather: Array = []
-	for item in Scatter.cell_items(planet, cell):
+	for plant: Array in prepared.plants:
+		var item: Dictionary = plant[0]
 		if sim.is_harvested(item.id):
 			continue
-		# Keep the crash site clear.
-		var ground: DVec3 = item.dir.scaled(planet.radius + item.height)
-		var clear := 45.0 if giant else 6.0
-		if ground.distance_to(sim.planet.surface_point(sim.spawn_dir)) < clear:
-			continue
-		if ground.distance_to(sim.planet.surface_point(sim.elder_dir)) < 45.0:
-			continue
-		var up: Vector3 = item.dir.to_v3()
-		var side: Vector3 = item.dir.tangent().to_v3()
-		var basis := Basis(up.cross(side), up, -side).orthonormalized().rotated(up, item.yaw)
-		var at := ground.sub(center).to_v3()
+		var ground: DVec3 = plant[1]
 		if not by_kind.has(item.kind):
 			by_kind[item.kind] = []
-		by_kind[item.kind].append(Transform3D(basis.scaled_local(Vector3.ONE * item.scale), at))
+		by_kind[item.kind].append(plant[2])
 		items.append(item)
 		if sim.items.nodes.has(item.kind):
 			gather.append([item, ground.x, ground.y, ground.z])
 		if giant:
-			trunks.append([Transform3D(basis, at + up * 9.0), FloraMeshes.TRUNKS[item.kind] * item.scale])
+			trunks.append(plant[3])
 	for kind in by_kind:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -361,7 +396,7 @@ func _add_cell(cell: Vector4i, giant: bool) -> void:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(node)
 	_cells[cell] = {"node": holder, "center": center, "items": items, "giant": giant,
-		"trunk_list": trunks, "trunks": null, "gather": gather}
+		"trunk_list": trunks, "trunks": null, "gather": gather, "prepared": prepared}
 	if giant:
 		var away := center.distance_to(_scatter_at)
 		_set_trunks(_cells[cell], away < TRUNK_RANGE_M)

@@ -19,6 +19,10 @@ var clear: Array = []
 
 var _cells := {}
 var _queue: Array = []
+var _wanted := {}
+var _jobs: CellJobs
+## Computed cells that are not shown yet, as [cell, result].
+var _ready_cells: Array = []
 var _at := DVec3.new()
 var _level := 0
 var _grass: ArrayMesh
@@ -27,6 +31,7 @@ var _pebble: ArrayMesh
 
 func setup(world: Planet) -> void:
 	planet = world
+	_jobs = CellJobs.new(_prepare)
 	_level = Scatter.level_for(planet, CELL_M)
 	var blades := LowPoly.new()
 	for i in 7:
@@ -79,19 +84,29 @@ func rebase(new_origin: DVec3) -> void:
 		c.node.position = c.center.sub(origin).to_v3()
 
 
+## Worker threads use this node, so wait for them before it goes away.
+func _exit_tree() -> void:
+	_jobs.wait_all()
+
+
 func update(player_pos: DVec3) -> void:
 	if player_pos.distance_to(_at) > 8.0:
 		_at = player_pos.copy()
 		_want(player_pos)
+	_ready_cells.append_array(_jobs.finished())
 	var start := Time.get_ticks_usec()
-	while not _queue.is_empty() and Time.get_ticks_usec() - start < BUDGET_USEC:
+	while not _ready_cells.is_empty() and Time.get_ticks_usec() - start < BUDGET_USEC:
+		var done: Array = _ready_cells.pop_front()
+		if _wanted.has(done[0]) and not _cells.has(done[0]):
+			_add(done[0], done[1])
+	while not _queue.is_empty() and not _jobs.is_full():
 		var cell: Vector4i = _queue.pop_front()
-		if not _cells.has(cell):
-			_add(cell)
+		if not _cells.has(cell) and not _jobs.has(cell):
+			_jobs.start(cell)
 
 
 func is_settled() -> bool:
-	return _queue.is_empty()
+	return _queue.is_empty() and _jobs.is_empty() and _ready_cells.is_empty()
 
 
 func instance_count() -> int:
@@ -106,26 +121,27 @@ func _want(player_pos: DVec3) -> void:
 	if planet.altitude(player_pos) < MAX_ALTITUDE_M:
 		for cell in Quadtree.nodes_near(planet, player_pos, _level, RANGE_M):
 			wanted[cell] = true
+	_wanted = wanted
 	for cell: Vector4i in _cells.keys():
 		if not wanted.has(cell):
 			_cells[cell].node.queue_free()
 			_cells.erase(cell)
+	var waiting := {}
+	for done: Array in _ready_cells:
+		waiting[done[0]] = true
 	var near: Array = []
 	for cell: Vector4i in wanted:
-		if not _cells.has(cell):
+		if not _cells.has(cell) and not waiting.has(cell):
 			var away := Quadtree.center_direction(cell).scaled(player_pos.length()).distance_to(player_pos)
 			near.append([away, cell])
 	near.sort()
 	_queue = near.map(func(n: Array) -> Vector4i: return n[1])
 
 
-func _add(cell: Vector4i) -> void:
-	FrameLog.add("grass cells built", 1)
+## Runs on a worker thread: where each tuft and pebble of a cell goes.
+func _prepare(cell: Vector4i) -> Dictionary:
 	var middle := Quadtree.center_direction(cell)
 	var center := middle.scaled(planet.radius + planet.height(middle))
-	var holder := Node3D.new()
-	holder.position = center.sub(origin).to_v3()
-	add_child(holder)
 	var groups := [[], []]
 	for item in items(planet, cell):
 		var dir: DVec3 = item[0]
@@ -137,6 +153,16 @@ func _add(cell: Vector4i) -> void:
 		var basis := Basis(up.cross(side), up, -side).orthonormalized().rotated(up, item[3])
 		groups[1 if item[5] else 0].append(
 				[Transform3D(basis.scaled_local(Vector3.ONE * item[2]), ground.sub(center).to_v3()), item[4]])
+	return {"center": center, "groups": groups}
+
+
+func _add(cell: Vector4i, prepared: Dictionary) -> void:
+	FrameLog.add("grass cells built", 1)
+	var center: DVec3 = prepared.center
+	var holder := Node3D.new()
+	holder.position = center.sub(origin).to_v3()
+	add_child(holder)
+	var groups: Array = prepared.groups
 	var count := 0
 	for g in 2:
 		if groups[g].is_empty():
