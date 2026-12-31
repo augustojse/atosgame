@@ -1,6 +1,6 @@
 # Plan: compete with No Man's Sky
 
-Date: 2026-12-31. Written by Claude from Augusto's request. Augusto has not reviewed it.
+Date: 2026-12-31. Written by Claude from Augusto's request. Updated after Augusto's first play test.
 This plan adds targets and work items to `production/roadmap.md`. The stage order and the stage proofs do not change.
 
 ## The honest answer
@@ -40,6 +40,7 @@ Versions 7.0 to 7.16 and earlier 2026 updates ([news](https://www.nomanssky.com/
 | Creatures and animation | One code-made giant | Stage 3: 3 giants and 12 smaller species. Feet stay on the ground within 0.3 m. Each species has 4 behaviours or more. | **Yes. This is the main goal.** |
 | Plants | A few generated plant types | 6 plant types for each biome. One giant plant that the player can climb in each world. | Yes, for giant plants |
 | Movement and exploration | Walk, sprint, jump, climb | Glider and swim. Something new in view or within 60 s of travel. | Yes, for climbing |
+| Digging and caves | No digging | Dig and fill in co-op, caves to find, edits saved. Targets in ADR-0003. | No. No Man's Sky has it. |
 | Survival and crafting | Stage 1 recipes | A new player completes the goal chain in 2 to 3 hours with no help. | No. Keep it short. |
 | Building | Four camp objects | Stage 2: 30 snap pieces. A base of 500 pieces holds the frame target. | No |
 | Skills and talents | None | 6 disciplines. First talent point in 20 minutes. Two players can differ clearly. | Yes, more character identity |
@@ -54,14 +55,102 @@ Versions 7.0 to 7.16 and earlier 2026 updates ([news](https://www.nomanssky.com/
 
 ## Work items in order
 
-**Rule for scheduled runs:** take the first item that is not done, that no open thread owns, and whose stage is open.
-Mark it done in the same PR, with the proof. One item is one thread. Split an item if it is too large.
-A stage is open when the roadmap says so. **Person** means that a person must judge the result.
+**Rule for scheduled runs:** take the first item that is not done, that no open thread owns, and whose conditions are met.
+Read the sections from top to bottom: first **P**, then **G**, then **U**. Do not take items from **Done**.
+Mark an item done in the same PR, with the proof. One item is one thread. Split an item if it is too large.
+**Person** means that a person must judge the result.
 
-### Now: Stage 1, the first good hour
+### P. Augusto's play test (2026-12-31)
 
-The "Build first playable planet" thread owns its current list (saving, landforms, Elder Belltree, night cold, glider, skitters).
-Its order does not change. Start these items after it releases `src/`.
+Two threads already own these items.
+
+| Item | Note from Augusto | Proof when done | Owner |
+|---|---|---|---|
+| [ ] **P1** | The world randomly turns white | The cause is named. Screenshots over a 10 minute run keep the ground colors. | "Build first playable planet" |
+| [ ] **P2** | The text at the screen edge is cut off (seen in the screenshot) | All text fits at 1280x720, 1920x1080 and after a window resize. | "Build first playable planet" |
+| [ ] **P3** | The controls are too messy | 10 game actions or fewer on screen: move, look, jump, sprint, interact, use tool, inventory, build, scan, menu. **Person.** | "Build first playable planet" |
+| [ ] **P4** | The player needs an inventory | One inventory screen shows, uses and crafts items with mouse or gamepad. | "Build first playable planet" |
+| [ ] **P5** | The player needs a build menu | One build menu replaces the build shortcut keys. | "Build first playable planet" |
+| [ ] **P6** | Models are too simple | 20 to 30% more triangles on the player, creatures and plants. The counts are in the PR. | "Improve models, lighting and view distance" |
+| [ ] **P7** | The graphics need work: dynamic lighting | Sun shadows move with the day. Campfires, glow plants and tools light the ground. | "Improve models, lighting and view distance" |
+| [ ] **P8** | LODs to see farther | The view reaches twice as far as before. No visible jump between detail levels. | "Improve models, lighting and view distance" |
+
+P6, P7 and P8 pass only if the frame target holds in a full A1 report.
+
+### G. Digging and caves
+
+Design: `docs/architecture/adr-0003-digging-and-caves.md`. Start G1 now if no thread edits `chunk_builder.gd`.
+
+- [ ] **G1. Test:** one cave column and one dug hole on the planet, with a C++ mesher. Pass: no visible cracks, the frame and memory targets on the PC, and a Windows build. If it fails, record why and test Voxel Tools with a thin layer.
+- [ ] **G2. Density and edits** in `src/core/`: `ground_below`, the dig action, protected places, save and conversion of old saves. Unit tests.
+- [ ] **G3. Dig tool:** dig and fill with the cutter, a preview circle, sound and dust. Stone and ferrite go to the inventory. Needs P4. **Person.**
+- [ ] **G4. Co-op:** the host orders the edits. Test with 4 players, including a late join.
+- [ ] **G5. Caves:** cave areas from the seed, entrances, glowsap and veins, darkness with a suit lamp.
+- [ ] **G6. Find caves:** the scan shows cave entrances and ore near the player.
+
+### U. Content that follows the No Man's Sky updates
+
+The order follows the named updates of No Man's Sky, oldest first, and skips what we already have or do not want.
+Items that were C3 to D4 are now inside this list. Each U item opens when **P** is done.
+
+- [ ] **A7. Orrun feel:** foot placement, weight, sound, warnings, reactions. **Person.**
+- [ ] **A10. Playtest the whole loop** from crash to orbit. **Person.**
+- [ ] **B4.** The other four skill disciplines, after playtest notes on the first two.
+- [ ] **U1. A ride** (Pathfinder): ride a ridgehopper. Base parts that suit long trips.
+- [ ] **U2. Story and tasks** (Atlas Rises): the three beacons tell the first chapter. A small task board.
+- [ ] **U3. Water** (The Abyss): swim, dive, underwater plants and creatures.
+- [ ] **U4. Creature generator** (Visions, Origins): body plans, sizes, colors and behaviours from data. Was C3.
+- [ ] **U5. Companions** (Companions): tame a small creature that helps to find ore or food.
+- [ ] **U6. Weather** (Origins): storms and seasons that change play. Was C5.
+- [ ] **U7. Second world, then third and fourth** (NEXT, Worlds), each with one giant. Was C4.
+- [ ] **U8. Travel between worlds and ship upgrades** (NEXT, Living Ship). Was C6.
+- [ ] **U9. Village** (Frontiers): one small settlement with people who give tasks.
+- [ ] **U10. Danger** (Desolation, Sentinel): a derelict ship to search, and one guard enemy with a simple fight.
+- [ ] **U11. Fishing and cooking** (Aquarius).
+- [ ] **U12. Fossils and relics** (Relics): dig them up. Needs G3.
+- [ ] **U13. The galaxy** (Atlas Rises, Worlds Part II): star map and systems from seeds. Was D1.
+- [ ] **U14. Warp travel** with no loading screen (Forsaken). Was D2.
+- [ ] **U15. Long-term goals** and rare worlds: the Long Garden story. Was D3.
+- [ ] **U16.** More than 4 players, only after a bot test passes at 8. Was D4.
+- [ ] **U17.** Move slow code to C++ only where A1 reports show a need. Was C7.
+
+### How each update maps
+
+Source: the [update table on Wikipedia](https://en.wikipedia.org/wiki/No_Man%27s_Sky) (39 entries when read).
+The [official release log](https://www.nomanssky.com/release-log/) has 57 entries, with expeditions and new platforms.
+
+| No Man's Sky update | What it added | Our plan |
+|---|---|---|
+| Foundation | Bases, freighters, game modes | Bases done (B3). No freighters. |
+| Pathfinder | Base sharing, ground vehicles | U1 |
+| Atlas Rises | Story, missions, co-op | U2, U13. Co-op done (B1). |
+| NEXT | Full multiplayer, fleets, new planets | U7, U8. No fleets. |
+| The Abyss | Underwater | U3 |
+| Visions | New creatures, fossils | U4, U12 |
+| Beyond | More players, VR, automation | U16. No VR. No automation now. |
+| Synthesis | Inventory, ship upgrades | P4, U8 |
+| Living Ship | Living ships, story | U8, U15 |
+| Exo-Mech | Mech suit | Skip. Climbing giants is our focus. |
+| Desolation | Abandoned ships | U10 |
+| Origins | More life, weather, volcanoes | U4, U6 |
+| Next Generation, Prisms | Better visuals | P6 to P8 |
+| Companions | Pets | U5 |
+| Expeditions, The Cursed, Swarm | Timed events | Skip until the game is sold |
+| Frontiers | Settlements | U9 |
+| Sentinel, Outlaws | Ground and space combat | U10. No space combat now. |
+| Endurance | Freighter bases | Skip |
+| Waypoint | Switch port, relaxed mode | Settings already exist (A9). No port. |
+| Fractal, Interceptor, Echoes, Omega | VR, more enemies, pirates, events | Skip |
+| Orbital | Space stations, ship design | Later, after U8 |
+| Worlds Part I and II | New planet generation, water worlds | U7, U13 |
+| Aquarius | Fishing | U11 |
+| Relics | Fossils | U12 |
+| Beacon | Many settlements | Skip. One village (U9). |
+| Voyagers, Breach | Walk-in ships, ship parts | Later, after U8 |
+| Remnant, Xeno Arena | Heavy cargo, creature battles | Skip |
+| Cosmos, Forsaken | Stations, alliances, trade, warp | U14. The rest is later. |
+
+### Done
 
 - [x] **A1. Measure.** A benchmark route through the real game. It records frame times, load time, hitches and memory. Done when one command writes a report from `ajse-nitrok`. Proof: `bash tools/bench.sh --gpu 1 --minutes 10` wrote [this report](qa/evidence/bench/2026-12-31-0749-ajse-nitrok/report.md) (commit aa9ac68, power-saver profile).
 - [x] **A2. Fix performance** until the targets pass on the report from A1. Passed on the PC at 4128d14: 95th percentile 14.6 ms, no frame above 50 ms in 10 minutes.
@@ -69,36 +158,15 @@ Its order does not change. Start these items after it releases `src/`.
 - [x] **A4. Light and sky:** shadows, fog, night glow, clouds, within the frame budget. Proof: `production/qa/evidence/sky-*.png`. The frame budget needs a check on the PC.
 - [x] **A5. Ground detail:** grass, rocks and plant groups that move in wind. Proof: `tests/unit/ground_test.gd` and `production/qa/evidence/ground-*.png`. The frame budget needs a check on the PC.
 - [x] **A6. Player model and animation:** walk, run, climb, glide. A CC0 astronaut by Quaternius with a helmet made in code. Proof: `tests/unit/model_test.gd` and `production/qa/evidence/model-*.png`. The feel needs a person.
-- [ ] **A7. Orrun feel:** foot placement, weight, sound, warnings, reactions to the player. **Person.**
 - [x] **A8. Sound and music,** first pass. Sounds are made in code (`src/view/sound/`). Proof: `tests/unit/sound_test.gd`. Not done: music for each biome, and a person has not listened yet.
 - [x] **A9. Main menu, settings, gamepad, short teaching steps.** Proof: `tests/unit/menu_test.gd` and `production/qa/evidence/menu-*.png`. A person must test a real gamepad.
-- [ ] **A10. Playtest the whole loop.** A person plays from crash to orbit and writes the problems. **Person.**
-
-### Stage 2: play together
-
 - [x] **B1.** Co-op test with 4 players and network measurements. Results: `production/qa/evidence/coop-b1.md`. Not tested on 2 real computers.
 - [x] **B2.** Full save and load for co-op worlds. Tested on one computer, not on 2 real computers.
 - [x] **B3.** Snap building, 30 pieces. A 500 piece base is not yet timed on the PC.
-- [ ] **B4.** Skills and talents, first two disciplines, then all six. Harvest and Wayfaring are in (PR 31). Crafting, Building, Kinship and Piloting wait for playtest notes on these two.
 - [x] **B5.** One giant task that needs two or more players. The thorn burr on the Orrun. No person played it yet.
 - [x] **B6.** Creature study: scan, observe, help. Knowledge opens new actions. Three species. No person played it yet.
-
-### Stage 3: one star system
-
-- [x] **C1.** Caves and overhangs: keep the height field, add cave meshes where needed. See `docs/architecture/adr-0002-caves-and-overhangs.md`.
-- [x] **C2.** World generator with the axes in `design/gdd/world-generation.md`, regions and landmarks. _Taken by the thread "Build first playable planet". Regions, landmarks, ground colors, landforms and plant mixes are in. New plant species belong to C3._
-- [ ] **C3.** A creature generator: body plans, sizes, colors and behaviours from data.
-- [ ] **C4.** Second world, then third and fourth, each with one giant.
-- [ ] **C5.** Weather and seasons that change play.
-- [ ] **C6.** Travel between worlds and ship upgrades.
-- [ ] **C7.** Move slow code to C++ only where A1 reports show a need.
-
-### Stage 4: the galaxy
-
-- [ ] **D1.** Star map and star systems from seeds.
-- [ ] **D2.** Warp travel with no loading screen.
-- [ ] **D3.** Long-term goals: the Long Garden story and rare worlds.
-- [ ] **D4.** More than 4 players, only after a bot test passes at 8.
+- [x] **C1.** Caves and overhangs decision (ADR-0002). Replaced by ADR-0003.
+- [x] **C2.** World generator with the axes in `design/gdd/world-generation.md`, regions and landmarks. _Taken by the thread "Build first playable planet". Regions, landmarks, ground colors, landforms and plant mixes are in. New plant species belong to U4._
 
 ## Checks that stay for every item
 
@@ -113,4 +181,5 @@ Its order does not change. Start these items after it releases `src/`.
 - No dates. We do not know the speed of the work yet.
 - Targets are proposals. Change them after the first measurements and playtests.
 - Agents cannot judge fun, weight or beauty. Without a person, A7 and A10 stay open.
+- Augusto asked for these items before the roadmap stage proofs pass. The roadmap stages stay the goal.
 - A budget helps most with creature art, animation and playtesters (`production/budget-priorities.md`).
