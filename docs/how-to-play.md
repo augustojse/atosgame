@@ -61,6 +61,19 @@ No person tested the gamepad with real hardware yet.
 - A piece needs the ground or a supported piece. It can reach 4 cells from the ground.
 - Press **B** again to stop.
 
+## Skills (2 of 6 so far)
+You get experience (XP) from the things that you do. Every 2 levels give 1 talent point.
+
+| Discipline | You get XP for |
+|---|---|
+| Harvest | Gathering plants and rocks |
+| Wayfaring | New places, climbing the Orrun, gliding |
+
+1. Press **Esc** (Start), then choose "Skills".
+2. Choose a talent. Some talents need the talent above them.
+
+To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
+
 ## Co-op for up to 4 players (early)
 1. On the first computer, choose "Host co-op" in the menu.
 2. On each other computer, choose "Join co-op", type the address of the host, then press "Join".

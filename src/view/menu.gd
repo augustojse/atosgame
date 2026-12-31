@@ -10,6 +10,9 @@ var settings: Settings
 var has_save := false
 var recipes: Dictionary = {}
 var buildings: Dictionary = {}
+## Returns the lines of the skills page: {"text"} for a title, and {"text",
+## "talent", "open"} for a talent.
+var skill_rows := Callable()
 
 var page := ""
 var _box: VBoxContainer
@@ -51,7 +54,7 @@ func back() -> void:
 	match page:
 		"settings", "join":
 			_show("start" if _first == "start" else "pause")
-		"make":
+		"make", "skills":
 			_show("pause")
 		"pause":
 			chosen.emit("resume", "")
@@ -83,6 +86,7 @@ func _show(name: String) -> void:
 			_title("Paused")
 			_button("Resume", func() -> void: chosen.emit("resume", ""))
 			_button("Make and build", func() -> void: _show("make"))
+			_button("Skills", func() -> void: _show("skills"))
 			_button("Return to the ship", func() -> void: chosen.emit("return", ""))
 			_button("Settings", func() -> void: _show("settings"))
 			_button("Save and quit", func() -> void: chosen.emit("quit", ""))
@@ -94,6 +98,29 @@ func _show(name: String) -> void:
 			for id: String in buildings:
 				_button("Build %s  (%s)" % [String(buildings[id].name).to_lower(), _cost(buildings[id])],
 						func() -> void: chosen.emit("build", id))
+			_button("Back", back)
+		"skills":
+			_title("Skills")
+			# Two columns keep every talent on a small screen.
+			var columns := HBoxContainer.new()
+			columns.add_theme_constant_override("separation", 16)
+			_box.add_child(columns)
+			var column: VBoxContainer
+			for row: Dictionary in skill_rows.call():
+				if not row.has("talent"):
+					column = VBoxContainer.new()
+					columns.add_child(column)
+					var label := Label.new()
+					label.text = row.text
+					column.add_child(label)
+					continue
+				var button := Button.new()
+				button.text = row.text
+				button.disabled = not row.open
+				var talent: String = row.talent
+				button.pressed.connect(func() -> void: chosen.emit("learn", talent))
+				column.add_child(button)
+			_button("Learn again (at the ship)", func() -> void: chosen.emit("respec", ""))
 			_button("Back", back)
 		"join":
 			_title("Join co-op")
@@ -111,6 +138,12 @@ func _show(name: String) -> void:
 			_switch("Full screen", "fullscreen")
 			_button("Back", back)
 	_focus_first()
+
+
+## Draw the skills again after a change.
+func refresh_skills() -> void:
+	if page == "skills":
+		_show("skills")
 
 
 func _cost(entry: Dictionary) -> String:
