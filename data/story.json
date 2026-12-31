@@ -7,5 +7,21 @@
       "text": "The walkers carry seed beds on their backs.\nThe builders did not ride them to travel. They rode them to keep the gardens alive."},
     {"dist_m": 1100, "turn": 5.1, "title": "Survey log 3: the Long Garden",
       "text": "The gardens cross many worlds. The builders named the chain the Long Garden.\nSeeds that can lift a ship grow only on a walker.\nWe leave now. If you read this, look after the garden."}
-  ]
+  ],
+  "far": [
+    {"dist_m": 230, "turn": 0.7, "title": "Garden stone 1",
+      "text": "The builders started each garden with one bell tree. It called the others to grow."},
+    {"dist_m": 230, "turn": 1.7, "title": "Garden stone 2",
+      "text": "A walker does not die of age. When its garden is healthy, it sleeps and becomes a hill."},
+    {"dist_m": 230, "turn": 2.7, "title": "Garden stone 3",
+      "text": "We moved seed between stars in the backs of living ships. None of them came home."},
+    {"dist_m": 230, "turn": 3.7, "title": "Garden stone 4",
+      "text": "Some gardens grew wild. We did not correct them. We liked what they chose."},
+    {"dist_m": 230, "turn": 4.7, "title": "Garden stone 5",
+      "text": "The first star of the chain is dark now. We left the garden heart there, to keep it safe."},
+    {"dist_m": 230, "turn": 5.7, "title": "Garden stone 6",
+      "text": "If three stars remember us, the way to the dead star opens."}
+  ],
+  "heart": {"dist_m": 260, "turn": 2.2, "title": "The garden heart",
+    "text": "You found the heart of the Long Garden.\nThe builders did not leave an army or a treasure. They left the list of every seed.\nThe gardens have a warden again."}
 }

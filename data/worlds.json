@@ -12,5 +12,18 @@
     "sky_tint": [1.25, 0.78, 0.72],
     "region_names": ["Red Landing", "The Salt Mirror", "Iron Teeth", "Black Fen", "The White Wound",
         "Cinder Stairs", "Hookwood", "The Long Glow"]
+  },
+  "nhal": {
+    "name": "Nhal", "seed": 50210377, "radius_m": 2600, "gravity": 4.6, "land_bias": 0.2,
+    "continent_height_m": 90, "mountain_height_m": 220, "highland_height_m": 70,
+    "canyon_depth_m": 90, "day_length_s": 2400, "weather": false,
+    "palette": {
+      "sand": [0.40, 0.40, 0.42], "forest": [0.30, 0.34, 0.36], "steppe": [0.55, 0.53, 0.50],
+      "fen": [0.14, 0.15, 0.17], "high": [0.68, 0.68, 0.72], "rock": [0.24, 0.24, 0.27]
+    },
+    "water": {"deep": [0.03, 0.04, 0.06], "shallow": [0.24, 0.30, 0.36]},
+    "sky_tint": [0.55, 0.55, 0.68], "gloom": 0.85,
+    "region_names": ["The Last Landing", "Still Mirror", "The Broken Teeth", "Grey Fen", "The Old Wound",
+        "Quiet Stairs", "The Bare Wood", "The Long Dark"]
   }
 }

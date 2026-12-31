@@ -111,7 +111,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [ ] **U12. Fossils and relics** (Relics): dig them up. Needs G3.
 - [ ] **U13. The galaxy** (Atlas Rises, Worlds Part II): star map and systems from seeds. Was D1. Part 1 done: a star map with 4 systems and 8 worlds, 6 from seeds (`core/galaxy.gd`, `galaxy_test.gd`). Open: more systems, stars and planets visible in the sky, different land shapes per world.
 - [ ] **U14. Warp travel** with no loading screen (Forsaken). Was D2. Part 1 done: a warp animation covers the load of a flight (`view/warp_cover.gd`). Open: no load at all (build the new world in the background).
-- [ ] **U15. Long-term goals** and rare worlds: the Long Garden story. Was D3.
+- [ ] **U15. Long-term goals** and rare worlds: the Long Garden story. Was D3. Part 1 done: garden stones on 6 far worlds open a dead star with the world Nhal and the garden heart (`galaxy_test.gd`). Open: more goals, more rare worlds.
 - [ ] **U16.** More than 4 players, only after a bot test passes at 8. Was D4.
 - [ ] **U17.** Move slow code to C++ only where A1 reports show a need. Was C7.
 
