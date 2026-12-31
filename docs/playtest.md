@@ -83,8 +83,9 @@ Play for more than 5 minutes. The numbers are in `data/weather.json`.
 
 ## The second world (after the ship is repaired)
 
-Fly to Vesh and walk for a few minutes.
-- Does Vesh feel like a different world? What must be more different?
+Open the star map. Visit Vesh and one world of another star.
+- Does each world feel different? What must be more different?
+- Is 1 fuel cell a good price for a flight to another star?
 
 ## The village (when you have time)
 

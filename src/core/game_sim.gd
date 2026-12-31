@@ -29,7 +29,7 @@ var wildlife: Wildlife
 var weather: Weather
 var village: Village
 var wreck: Wreck
-## The id of this world in data/worlds.json.
+## The id of this world, see Galaxy.
 var world := Travel.HOME
 ## What a companion can search for.
 const SEEK_KINDS := ["ferrite", "bulbfruit"]
@@ -121,7 +121,7 @@ func _find_elder() -> DVec3:
 
 static func create(world := Travel.HOME) -> GameSim:
 	var planet_cfg := GameData.load_json("planet").duplicate(true)
-	planet_cfg.merge(GameData.load_json("worlds").get(world, {}), true)
+	planet_cfg.merge(Galaxy.config(world), true)
 	planet_cfg["id"] = world
 	return GameSim.new(planet_cfg, GameData.load_json("survival"),
 		GameData.load_json("items"), GameData.load_json("creature"), GameData.load_json("flight"))
@@ -891,6 +891,15 @@ func can_travel(id: int) -> bool:
 			and planet.altitude(p.pos) >= float(flight_config.star_map_height_m)
 
 
+## Take what a flight to `to` uses. False when the pack does not have it.
+func pay_flight(id: int, to: String) -> bool:
+	var price := Galaxy.cost(world, to)
+	if not can_travel(id) or to == world or not Galaxy.exists(to) or not _can_pay(players[id], price):
+		return false
+	_pay(players[id], price)
+	return true
+
+
 ## A young animal of a friendly kind can come with a player.
 func can_adopt(id: int) -> bool:
 	var p: Dictionary = players[id]
@@ -1161,7 +1170,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 	if p.in_ship and not p.reached_orbit \
 			and planet.altitude(p.pos) >= float(flight_config.star_map_height_m):
 		p.reached_orbit = true
-		event.emit(id, "Orbit reached. One other world on the star map. Range not sufficient.")
+		event.emit(id, "Orbit reached. Press E for the star map.")
 	if p.health <= 0.0:
 		if not p.inventory.is_empty():
 			packs.append({"pos": planet.surface_point(p.pos.normalized()), "inventory": p.inventory})
@@ -1210,9 +1219,9 @@ func objective(id: int) -> String:
 	for b in buildings:
 		built[b.kind] = true
 	if world != Travel.HOME:
-		return "You are on %s. To fly home, climb to 2000 m in the Lark and press E." % planet.config.name
+		return "You are on %s. For the star map, climb to 2000 m in the Lark and press E." % planet.config.name
 	if p.reached_orbit and repaired.size() == items.repairs.size():
-		return "Fly to the ringed world: climb to 2000 m in the Lark and press E."
+		return "Fly to other worlds: climb to 2000 m in the Lark and press E."
 	if p.reached_orbit:
 		return "You reached orbit. Stage 1 is complete."
 	if repaired.size() == items.repairs.size():

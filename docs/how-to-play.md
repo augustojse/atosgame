@@ -125,15 +125,19 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 - In a storm, you are cold. Cold makes stamina come back more slowly. Stand near a campfire or a tent.
 - A season lasts 3 game days (90 minutes): calm, bloom (plants give 1 more) and dry (you get thirsty faster).
 
-## The second world (Vesh)
+## Other worlds (the star map)
 
 1. Repair all 3 systems of the Lark.
 2. Board the Lark and climb above 2000 m.
-3. Press E to fly to Vesh.
-4. Fly down and land. To go home, do steps 2 and 3 again.
+3. Press E to open the star map.
+4. Select a world.
+5. Fly down and land. To go to a different world, do steps 2 to 4 again.
 
+- The Atos system has Teyra and Vesh. A flight between them is free.
+- 3 more stars have 2 worlds each. A flight to another star uses 1 fuel cell.
+- To make a fuel cell, use a workbench: 4 glowsap and 1 fiber.
 - Your pack, skills and repaired ship go with you. Each world keeps its own buildings, animals and gathered plants.
-- Vesh is smaller and has lower gravity, red ground and a purple sea. It has its own animals.
+- Each world has its own size, gravity, colors, sea, region names and animals.
 - Travel works only when you play alone. Co-op is only on Teyra.
 
 ## The village (Greenhold)

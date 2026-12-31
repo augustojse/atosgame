@@ -109,7 +109,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [x] **U10. Danger** (Desolation, Sentinel): a derelict ship to search, and one guard enemy with a simple fight. Done 2026-12-31: `tests/unit/wreck_test.gd`, `production/qa/evidence/wreck-guard.png`. No weapons and no fight animation. Person check: the fight.
 - [x] **U11. Fishing and cooking** (Aquarius). Done 2026-12-31: `tests/unit/fishing_test.gd`, `production/qa/evidence/fishing-bite.png`. No rod model or line in the world. Person check: the wait and the bite window.
 - [ ] **U12. Fossils and relics** (Relics): dig them up. Needs G3.
-- [ ] **U13. The galaxy** (Atlas Rises, Worlds Part II): star map and systems from seeds. Was D1. _Taken by the thread "Build first playable planet", 2026-12-31. Scheduled runs: do not start it._
+- [ ] **U13. The galaxy** (Atlas Rises, Worlds Part II): star map and systems from seeds. Was D1. Part 1 done: a star map with 4 systems and 8 worlds, 6 from seeds (`core/galaxy.gd`, `galaxy_test.gd`). Open: more systems, stars and planets visible in the sky, different land shapes per world.
 - [ ] **U14. Warp travel** with no loading screen (Forsaken). Was D2.
 - [ ] **U15. Long-term goals** and rare worlds: the Long Garden story. Was D3.
 - [ ] **U16.** More than 4 players, only after a bot test passes at 8. Was D4.
