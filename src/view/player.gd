@@ -224,15 +224,15 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	gliding = input.jump and not swimming and not standing and velocity.dot(up) < -1.0 \
 			and p.inventory.get("glider", 0) > 0
 	if gliding:
-		flat = flat.lerp(heading * float(rules.glide_speed), 1.0 - exp(-3.0 * dt))
-		vertical = -up * float(rules.glide_sink)
+		flat = flat.lerp(heading * sim.rule_for(net.local_id(), "glide_speed", "glide_speed"), 1.0 - exp(-3.0 * dt))
+		vertical = -up * sim.rule_for(net.local_id(), "glide_sink", "glide_sink")
 	velocity = flat + vertical
 	_fall_speed = maxf(0.0, -velocity.dot(up))
 	var jumping := velocity.dot(up) > 0.5
 	move_and_slide()
 	_sync_from_body()
 	_stand_on_terrain(standing and not jumping and not swimming)
-	if not standing and (_on_ground or is_on_floor()) and _fall_speed > float(rules.safe_fall_speed):
+	if not standing and (_on_ground or is_on_floor()) and _fall_speed > sim.rule_for(net.local_id(), "safe_fall", "safe_fall_speed"):
 		net.request({"type": "fall", "speed": _fall_speed})
 	_walk_phase += flat.length() * dt * PlayerModel.phase_per_meter(p.sprinting)
 	_pose(up, heading if flat.length() < 0.3 else flat.normalized(), dt)
@@ -303,7 +303,7 @@ func _climb(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	if not input.hold or p.stamina <= 0.0 or creature.shake_left > 0.0:
 		_fall_off()
 		return
-	_climb_t = minf(1.0, _climb_t + dt * float(sim.rules.climb_speed) \
+	_climb_t = minf(1.0, _climb_t + dt * sim.rule_for(net.local_id(), "climb_speed", "climb_speed") \
 			/ _climb_from.distance_to(_climb_to))
 	upos = creature.to_universe(_climb_from.lerp(_climb_to, _climb_t))
 	_place(creature.body_basis().y, heading, dt)

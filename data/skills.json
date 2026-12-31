@@ -1,0 +1,21 @@
+{
+  "xp_base": 100, "xp_power": 1.8, "level_cap": 30, "point_every": 2,
+  "repeat_step": 0.1, "repeat_floor": 0.2, "repeat_window_s": 600,
+  "place_m": 100,
+  "xp": {"harvest": 10, "place": 20, "climb_top": 40, "glide_50m": 5},
+  "disciplines": {"harvest": "Harvest", "wayfaring": "Wayfaring"},
+  "talents": {
+    "full_hands":   {"of": "harvest", "name": "Full hands", "text": "1 more item from each plant and rock", "needs": "", "key": "yield", "add": 1},
+    "green_thumb":  {"of": "harvest", "name": "Green thumb", "text": "Plants grow back twice as fast", "needs": "full_hands", "key": "respawn", "mult": 0.5},
+    "forager":      {"of": "harvest", "name": "Forager", "text": "Food fills you 25% more", "needs": "", "key": "food", "mult": 1.25},
+    "juicy":        {"of": "harvest", "name": "Juicy bite", "text": "Food also gives water", "needs": "forager", "key": "food_water", "add": 10},
+    "long_arms":    {"of": "harvest", "name": "Long arms", "text": "Gather from 40% farther", "needs": "", "key": "gather_reach", "mult": 1.4},
+    "deep_pockets": {"of": "harvest", "name": "Deep pockets", "text": "Carry 50% more of each item", "needs": "long_arms", "key": "stack", "mult": 1.5},
+    "long_glide":   {"of": "wayfaring", "name": "Long glide", "text": "Sink 30% slower with the glider", "needs": "", "key": "glide_sink", "mult": 0.7},
+    "swift_glide":  {"of": "wayfaring", "name": "Swift glide", "text": "Glide 25% faster", "needs": "long_glide", "key": "glide_speed", "mult": 1.25},
+    "sure_grip":    {"of": "wayfaring", "name": "Sure grip", "text": "Climb 30% faster", "needs": "", "key": "climb_speed", "mult": 1.3},
+    "iron_fingers": {"of": "wayfaring", "name": "Iron fingers", "text": "Climbing tires you half as much", "needs": "sure_grip", "key": "climb_cost", "mult": 0.5},
+    "soft_landing": {"of": "wayfaring", "name": "Soft landing", "text": "Fall 30% faster without harm", "needs": "", "key": "safe_fall", "mult": 1.3},
+    "trail_legs":   {"of": "wayfaring", "name": "Trail legs", "text": "Sprinting tires you 30% less", "needs": "soft_landing", "key": "sprint_cost", "mult": 0.7}
+  }
+}

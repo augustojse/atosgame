@@ -30,6 +30,7 @@ var build_mode := false
 var _piece := 0
 var _level := 0
 var _turn := 0
+var _skills_shown: Array = []
 var remote_players := RemotePlayers.new()
 var hud := Hud.new()
 var soundscape := Soundscape.new()
@@ -161,6 +162,7 @@ func _on_host_lost(reached: bool) -> void:
 
 func _setup_menu() -> void:
 	menu.settings = settings
+	menu.skill_rows = _skill_rows
 	menu.recipes = sim.items.recipes
 	menu.buildings = sim.items.buildings
 	menu.chosen.connect(_on_menu)
@@ -170,6 +172,25 @@ func _setup_menu() -> void:
 		if settings_path != "":
 			settings.write(settings_path))
 	add_child(menu)
+
+
+## The lines of the skills page of the menu.
+func _skill_rows() -> Array:
+	var p: Dictionary = sim.players[net.local_id()]
+	var rows: Array = []
+	for discipline: String in sim.skills.data.disciplines:
+		var level := sim.skills.level(p, discipline)
+		rows.append({"text": "%s: level %d, %d of %d XP. Points: %d" % [
+				sim.skills.data.disciplines[discipline], level, p.xp.get(discipline, 0),
+				sim.skills.xp_total(level + 1), sim.skills.points(p, discipline)]})
+		for talent: String in sim.skills.data.talents:
+			var info: Dictionary = sim.skills.data.talents[talent]
+			if info.of != discipline:
+				continue
+			var known: bool = talent in p.talents
+			rows.append({"talent": talent, "open": sim.skills.problem(p, talent) == "",
+					"text": "%s%s: %s" % ["[learned] " if known else "", info.name, info.text]})
+	return rows
 
 
 func _apply_settings() -> void:
@@ -222,6 +243,10 @@ func _on_menu(command: String, argument: String) -> void:
 				sim.add_player(net.local_id())
 				player.spawn(sim.players[net.local_id()].pos, sim.ship_pos)
 			_close_menu()
+		"learn":
+			net.request({"type": "learn", "talent": argument})
+		"respec":
+			net.request({"type": "respec"})
 		"craft":
 			net.request({"type": "craft", "recipe": argument})
 			_close_menu()
@@ -408,6 +433,7 @@ func _process(dt: float) -> void:
 	remote_players.update(dt, net.local_id(), origin)
 	building_view.update(origin)
 	_update_build_mode()
+	_update_skills_page()
 	_update_ship()
 	_update_sky()
 	_update_buildings()
@@ -437,6 +463,7 @@ func _rebase(new_origin: DVec3) -> void:
 func _context(input: PlayerInput) -> void:
 	var p := player.state()
 	var reach := float(sim.rules.reach_m)
+	var gather_reach: float = sim.rule_for(net.local_id(), "gather_reach", "reach_m")
 	var action := {}
 	var use := Controls.label("use", pad)
 	var repair := Controls.label("repair", pad)
@@ -452,7 +479,7 @@ func _context(input: PlayerInput) -> void:
 			prompt = "%s: pick a skyseed pod" % use
 			action = {"type": "pick_pod"}
 	elif player.mode == "walk":
-		var node := planet_view.nearest_node(player.upos, reach)
+		var node := planet_view.nearest_node(player.upos, gather_reach)
 		var near_ship := player.upos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
 		if creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
 			prompt = "Hold %s: climb the %s" % [use, sim.creature_config.name]
@@ -481,6 +508,17 @@ func _context(input: PlayerInput) -> void:
 	# A client hears from the host later that it left the ship.
 	if player.mode == "ship" and not player.state().in_ship:
 		player.leave_ship()
+
+
+## A client hears about a new talent a moment later, so watch for the change.
+func _update_skills_page() -> void:
+	if menu.page != "skills" or not sim.players.has(net.local_id()):
+		return
+	var p: Dictionary = sim.players[net.local_id()]
+	var now := [p.xp.duplicate(), p.talents.duplicate()]
+	if now != _skills_shown:
+		_skills_shown = now
+		menu.refresh_skills()
 
 
 func piece_kind() -> String:

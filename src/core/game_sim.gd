@@ -23,6 +23,7 @@ var harvested: Dictionary = {}
 ## [{"kind": String, "pos": DVec3}]
 ## Snap pieces of the bases.
 var building: Building
+var skills: Skills
 var buildings: Array[Dictionary] = []
 var repaired: Dictionary = {}
 var pods_ready: Array[float] = []
@@ -40,6 +41,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	planet = Planet.new(planet_cfg)
 	rules = survival_cfg
 	items = item_cfg
+	skills = Skills.new(GameData.load_json("skills"))
 	building = Building.new(planet, GameData.load_json("pieces"))
 	creature_config = creature_cfg
 	flight_config = flight_cfg
@@ -107,6 +109,7 @@ func add_player(id: int) -> Dictionary:
 		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
+		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0,
 	}
 	return players[id]
 
@@ -167,7 +170,7 @@ func _parked(p: Dictionary) -> Dictionary:
 
 ## The state for the save file: the host, and everyone else by their computer.
 func save_state() -> Dictionary:
-	var state := snapshot()
+	var state := snapshot(true)
 	var away := {}
 	for token: String in absent:
 		away[token] = absent[token]
@@ -205,6 +208,13 @@ func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding:
 	if not players.has(id):
 		return
 	var p: Dictionary = players[id]
+	if gliding and p.gliding:
+		p.glided += minf(p.pos.distance_to(pos), 10.0)
+		if p.glided >= 50.0:
+			p.glided -= 50.0
+			_learn_by(id, p, "wayfaring", "glide_50m", "glide")
+	if riding and not p.riding:
+		_learn_by(id, p, "wayfaring", "climb_top", "climb")
 	p.pos = pos
 	p.sprinting = sprinting
 	p.climbing = climbing
@@ -213,6 +223,35 @@ func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding:
 	p.gliding = gliding
 	if p.in_ship:
 		ship_pos = pos.copy()
+
+
+## Give experience and say so when a level comes.
+func _learn_by(id: int, p: Dictionary, discipline: String, action: String, what: String) -> void:
+	var level := skills.gain(p, discipline, int(skills.data.xp[action]), what, clock)
+	if level > 0:
+		var point := " A talent point waits in the menu, under Skills." \
+				if level % int(skills.data.point_every) == 0 else ""
+		event.emit(id, "%s level %d.%s" % [skills.data.disciplines[discipline], level, point])
+
+
+## A piece of ground that this player sees for the first time teaches something.
+func _see_place(id: int, p: Dictionary) -> void:
+	if p.in_ship:
+		return
+	var size := float(skills.data.place_m)
+	var cell := "%d:%d:%d" % [floori(p.pos.x / size), floori(p.pos.y / size), floori(p.pos.z / size)]
+	if p.places.has(cell):
+		return
+	# The ground under the first step is not a discovery.
+	var first: bool = p.places.is_empty()
+	p.places[cell] = true
+	if not first:
+		_learn_by(id, p, "wayfaring", "place", "place:" + cell)
+
+
+## A number of the rules as this player has it, after their talents.
+func rule_for(id: int, key: String, rule: String) -> float:
+	return skills.value(players[id], key, float(rules[rule]))
 
 
 func count(id: int, item: String) -> int:
@@ -250,6 +289,20 @@ func submit(id: int, action: Dictionary) -> bool:
 			return action.get("spot") is Dictionary and _place(id, p, String(action.get("kind", "")), action.spot)
 		"unplace":
 			return action.get("spot") is Dictionary and _unplace(id, p, action.spot)
+		"learn":
+			var why := skills.problem(p, String(action.get("talent", "")))
+			if why != "":
+				event.emit(id, why)
+				return false
+			skills.learn(p, String(action.talent))
+			event.emit(id, "Learned: %s." % skills.data.talents[action.talent].name)
+			return true
+		"respec":
+			if p.talents.is_empty() or p.pos.distance_to(ship_pos) > float(rules.ship_range_m):
+				event.emit(id, "Go to the ship to learn your talents again.")
+				return false
+			p.talents = []
+			return true
 		"repair":
 			return _repair(id, p, String(action.get("part", "")))
 		"drink":
@@ -291,7 +344,7 @@ func submit(id: int, action: Dictionary) -> bool:
 			event.emit(id, "The %s knocked you down." % creature_config.name)
 			return true
 		"fall":
-			var over := float(action.get("speed", 0.0)) - float(rules.safe_fall_speed)
+			var over := float(action.get("speed", 0.0)) - skills.value(p, "safe_fall", float(rules.safe_fall_speed))
 			if over <= 0.0:
 				return false
 			p.health -= over * float(rules.fall_damage_per_mps)
@@ -333,9 +386,14 @@ func _pay(p: Dictionary, cost: Dictionary) -> void:
 			p.inventory.erase(item)
 
 
+## How many of one item this player can carry.
+func stack(p: Dictionary) -> int:
+	return int(skills.value(p, "stack", float(rules.inventory_stack)))
+
+
 func _give(p: Dictionary, item: String, amount: int) -> bool:
 	var have := int(p.inventory.get(item, 0))
-	if have + amount > int(rules.inventory_stack):
+	if have + amount > stack(p):
 		return false
 	p.inventory[item] = have + amount
 	return true
@@ -347,17 +405,20 @@ func _harvest(id: int, p: Dictionary, item_id: String) -> bool:
 	var node := Scatter.find(planet, item_id)
 	if node.is_empty() or not items.nodes.has(node.kind):
 		return false
-	if p.pos.distance_to(planet.surface_point(node.dir)) > float(rules.reach_m):
+	if p.pos.distance_to(planet.surface_point(node.dir)) > skills.value(p, "gather_reach", float(rules.reach_m)):
 		return false
 	var info: Dictionary = items.nodes[node.kind]
 	if info.tool != "" and count(id, info.tool) == 0:
 		event.emit(id, "You need a %s." % info.tool)
 		return false
-	if not _give(p, info.item, int(info.yield)):
+	var amount := int(skills.value(p, "yield", float(info.yield)))
+	if not _give(p, info.item, amount):
 		event.emit(id, "You cannot carry more %s." % info.item)
 		return false
-	harvested[item_id] = clock + float(info.respawn_days) * float(planet.config.day_length_s)
-	event.emit(id, "+%d %s" % [int(info.yield), info.item])
+	harvested[item_id] = clock + skills.value(p, "respawn", float(info.respawn_days)) \
+			* float(planet.config.day_length_s)
+	event.emit(id, "+%d %s" % [amount, info.item])
+	_learn_by(id, p, "harvest", "harvest", "harvest:" + node.kind)
 	return true
 
 
@@ -370,7 +431,7 @@ func _craft(id: int, p: Dictionary, recipe: String) -> bool:
 	if not has_station(r.station, p.pos):
 		event.emit(id, "You need a %s nearby." % r.station)
 		return false
-	if not _can_pay(p, r.cost) or int(p.inventory.get(recipe, 0)) >= int(rules.inventory_stack):
+	if not _can_pay(p, r.cost) or int(p.inventory.get(recipe, 0)) >= stack(p):
 		return false
 	_pay(p, r.cost)
 	_give(p, recipe, 1)
@@ -418,7 +479,7 @@ func _unplace(id: int, p: Dictionary, spot: Dictionary) -> bool:
 	var kind: String = building.bases[spot.base].pieces[key][0]
 	var cost: Dictionary = building.data.pieces[kind].cost
 	for item in cost:
-		if count(id, item) + int(cost[item]) > int(rules.inventory_stack):
+		if count(id, item) + int(cost[item]) > stack(p):
 			event.emit(id, "You cannot carry the materials.")
 			return false
 	building.remove(spot.base, key)
@@ -460,7 +521,8 @@ func _eat(id: int, p: Dictionary) -> bool:
 	for food in [["roast_bulbfruit", "roast_restore"], ["bulbfruit", "fruit_restore"]]:
 		if int(p.inventory.get(food[0], 0)) > 0:
 			_pay(p, {food[0]: 1})
-			p.food = minf(float(rules.max_food), p.food + float(rules[food[1]]))
+			p.food = minf(float(rules.max_food), p.food + skills.value(p, "food", float(rules[food[1]])))
+			p.water = minf(float(rules.max_water), p.water + skills.value(p, "food_water", 0.0))
 			p.food_grace = float(rules.food_grace_s)
 			event.emit(id, "You ate a bulbfruit.")
 			return true
@@ -480,7 +542,7 @@ func _take_pack(id: int, p: Dictionary) -> bool:
 		return false
 	var left: Dictionary = packs[i].inventory
 	for item in left.keys():
-		var room := int(rules.inventory_stack) - count(id, item)
+		var room := stack(p) - count(id, item)
 		var taken := mini(room, int(left[item]))
 		if taken > 0:
 			_give(p, item, taken)
@@ -499,7 +561,7 @@ func _remove(id: int, p: Dictionary) -> bool:
 		if buildings[i].pos.distance_to(p.pos) <= float(rules.reach_m):
 			var info: Dictionary = items.buildings[buildings[i].kind]
 			for item in info.cost:
-				if count(id, item) + int(info.cost[item]) > int(rules.inventory_stack):
+				if count(id, item) + int(info.cost[item]) > stack(p):
 					event.emit(id, "You cannot carry the materials.")
 					return false
 			for item in info.cost:
@@ -575,11 +637,12 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 		p.health = minf(float(rules.max_health), p.health + float(rules.regen_per_s) * dt)
 
 	p.cold = not _is_warm(p)
+	_see_place(id, p)
 	var cost := 0.0
 	if p.sprinting:
-		cost += float(rules.sprint_cost_per_s)
+		cost += skills.value(p, "sprint_cost", float(rules.sprint_cost_per_s))
 	if p.climbing:
-		cost += float(rules.climb_cost_per_s)
+		cost += skills.value(p, "climb_cost", float(rules.climb_cost_per_s))
 	if p.riding and creature.shake_left > 0.0:
 		cost += float(creature_config.shake_drain_per_s)
 	var limit := float(rules.max_stamina) * (0.5 if starving else 1.0)
@@ -646,13 +709,15 @@ func objective(id: int) -> String:
 
 
 ## Plain-data copy of the shared state, for sending to other players.
-func snapshot() -> Dictionary:
+func snapshot(for_save: bool = false) -> Dictionary:
 	var list := {}
 	for id in players:
 		var p: Dictionary = players[id].duplicate(true)
 		p.pos = players[id].pos.to_array()
-		# Who a player is stays with the host.
-		p.erase("token")
+		# Who a player is, and what they did, stays with the host.
+		if not for_save:
+			for key in ["token", "recent", "places"]:
+				p.erase(key)
 		list[id] = p
 	var built: Array = []
 	for b in buildings:
@@ -696,6 +761,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
+		for key: String in ["xp", "talents", "recent", "places", "glided", "token", "number"]:
+			if not p.has(key):
+				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0,
+						"token": "", "number": id if id <= 4 else 2}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding"]:
 				p[key] = players[id][key]
