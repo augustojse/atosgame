@@ -13,6 +13,7 @@ var sim: GameSim
 var net := NetSession.new()
 var planet_view := PlanetView.new()
 var creature_view := CreatureView.new()
+var ground_detail := GroundDetail.new()
 var player := Player.new()
 var ship_view := ShipView.new()
 var hud := Hud.new()
@@ -68,6 +69,10 @@ func _ready() -> void:
 	planet_view.setup(sim)
 	planet_view.origin = origin
 	add_child(planet_view)
+	ground_detail.setup(sim.planet)
+	ground_detail.origin = origin
+	ground_detail.clear = [[sim.ship_pos, 5.0]]
+	add_child(ground_detail)
 	creature_view.setup(sim)
 	add_child(creature_view)
 	creature_view.foot_landed.connect(_on_foot_landed)
@@ -120,6 +125,7 @@ func load_game() -> bool:
 	origin = p.pos.copy()
 	player.origin = origin
 	planet_view.rebase(origin)
+	ground_detail.rebase(origin)
 	player.restore(p, data.view)
 	return true
 
@@ -228,6 +234,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	var view := origin.add_v3(player.camera.global_position)
 	planet_view.update(view, player.upos)
+	ground_detail.update(player.upos)
 	player.update_camera()
 	_update_ship()
 	_update_sky()
@@ -242,6 +249,7 @@ func _rebase(new_origin: DVec3) -> void:
 	origin = new_origin
 	player.rebase(origin)
 	planet_view.rebase(origin)
+	ground_detail.rebase(origin)
 	# The elder is solid, so it must move in the same step as the player.
 	_update_landmarks()
 	_elder.get_child(1).force_update_transform()
