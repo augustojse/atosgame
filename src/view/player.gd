@@ -6,6 +6,7 @@ extends CharacterBody3D
 const HALF_HEIGHT := 0.9
 ## A jump still works this long after the ground drops away under a step.
 const COYOTE_S := 0.15
+const FLOOR_PRESS := 0.5
 
 var sim: GameSim
 var net: NetSession
@@ -48,7 +49,7 @@ func setup(game: GameSim, session: NetSession, orrun: CreatureView) -> void:
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	add_child(col)
-	floor_snap_length = 0.6
+	floor_snap_length = 1.0
 	floor_max_angle = deg_to_rad(52.0)
 	_build_model()
 	add_child(_model)
@@ -200,8 +201,9 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 		if input.jump:
 			vertical = up * 2.5
 	elif is_on_floor():
-		# Without this, a small rise in the ground throws the player into the air.
-		vertical = Vector3.ZERO
+		# A small push into the ground. A speed that points up, even by a rounding
+		# error, stops the floor snap and throws the player into the air.
+		vertical = -up * FLOOR_PRESS
 	else:
 		vertical -= up * gravity * dt
 	if not swimming and input.jump_pressed and is_grounded():
@@ -216,7 +218,11 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	velocity = flat + vertical
 	_fall_speed = maxf(0.0, -velocity.dot(up))
 	var was_air := not is_on_floor()
+	var jumping := velocity.dot(up) > 0.1
 	move_and_slide()
+	# Follow the ground down a slope instead of flying off it.
+	if not was_air and not jumping and not swimming and not is_on_floor():
+		apply_floor_snap()
 	if was_air and is_on_floor() and _fall_speed > float(rules.safe_fall_speed):
 		net.request({"type": "fall", "speed": _fall_speed})
 	_sync_from_body()

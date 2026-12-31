@@ -238,6 +238,9 @@ func _rebase(new_origin: DVec3) -> void:
 	origin = new_origin
 	player.rebase(origin)
 	planet_view.rebase(origin)
+	# The elder is solid, so it must move in the same step as the player.
+	_update_landmarks()
+	_elder.get_child(1).force_update_transform()
 
 
 ## Choose what the E key does here, show it, and do it on a press.
@@ -377,6 +380,9 @@ func _setup_elder() -> void:
 	col.position.y = 35.0
 	body.add_child(col)
 	_elder.add_child(body)
+	# Placed before it enters the tree. At the origin, where the player stands,
+	# its collider would throw the player out on the first physics step.
+	_elder.transform = _standing(sim.planet.surface_point(sim.elder_dir))
 	add_child(_elder)
 
 

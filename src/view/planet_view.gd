@@ -3,6 +3,7 @@ extends Node3D
 ## Streams terrain chunks (quadtree level of detail) and plants around the view.
 
 ## Milliseconds per frame for building plant cells.
+const INTEGRATE_BUDGET_US := 4000
 const PLANT_BUDGET_MS := 3.0
 const TRUNK_RANGE_M := 320.0
 ## The view must move this far before the detail levels are chosen again.
@@ -27,6 +28,8 @@ var _centers := {}
 var _pending := {}
 var _queue: Array = []
 var _done: Array = []
+## Built chunks that are not shown yet.
+var _arrived: Array = []
 var _mutex := Mutex.new()
 var _cells := {}
 var _frame := 0
@@ -176,11 +179,15 @@ func _build(n: Vector4i) -> void:
 
 func _integrate() -> void:
 	_mutex.lock()
-	var ready_list := _done
+	_arrived.append_array(_done)
 	_done = []
 	_mutex.unlock()
-	_dirty = _dirty or not ready_list.is_empty()
-	for data in ready_list:
+	# Many chunks can finish together. Showing them all at once makes one slow
+	# frame, so the rest wait for the next frame.
+	var start := Time.get_ticks_usec()
+	while not _arrived.is_empty() and Time.get_ticks_usec() - start < INTEGRATE_BUDGET_US:
+		var data: Dictionary = _arrived.pop_front()
+		_dirty = true
 		var n: Vector4i = data.node
 		WorkerThreadPool.wait_for_task_completion(_pending[n])
 		_pending.erase(n)
