@@ -60,3 +60,8 @@ Judge (A10):
 Walk or fly to two or three regions. Claude picked the colors and shapes. Each one is one number in `data/regions.json` or one line in `src/core/planet.gd`.
 - Which region is the best? Which one looks wrong?
 - Do you want the shapes to be larger or smaller?
+
+## The ride (when you have time)
+
+Make friends with the ridgehoppers and ride one. Speed and jump height are in `data/fauna.json`.
+- Is it too fast or too slow? Do you want to steer it in a different way?

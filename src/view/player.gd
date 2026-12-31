@@ -41,6 +41,9 @@ var _hop_speed := 0.0
 var _fall_speed := 0.0
 var _walk_phase := 0.0
 var _ride_speed := 0.0
+## The animal under the player, drawn while they ride it.
+var _mount: Node3D
+var _hop_time := 0.0
 var _ground_left := 0.0
 var _on_ground := false
 var _warps := 0
@@ -198,10 +201,18 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	var height := upos.length() - sim.planet.radius
 	var swimming := height < -1.2 and sim.planet.height(upos.normalized()) < -1.2
 	_swimming = swimming
+	var mounted: bool = p.mounted
+	# The animal does not swim.
+	if mounted and swimming:
+		net.request({"type": "dismount"})
 	var wish := _wish(input)
-	p.sprinting = input.sprint and wish.length() > 0.1 and p.stamina > 1.0 and not swimming
+	p.sprinting = input.sprint and wish.length() > 0.1 and p.stamina > 1.0 and not swimming \
+			and not mounted
 	var speed := float(rules.swim_speed) if swimming \
 			else float(rules.run_speed) if p.sprinting else float(rules.walk_speed)
+	if mounted:
+		# The animal runs, not the player, so it takes no stamina.
+		speed = float(sim.hoppers.config.ride_run_speed if input.sprint else sim.hoppers.config.ride_speed)
 	var vertical := up * velocity.dot(up)
 	var flat := velocity - vertical
 	flat = flat.lerp(wish * speed, 1.0 - exp(-10.0 * dt))
@@ -219,11 +230,12 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	else:
 		vertical -= up * gravity * dt
 	if not swimming and input.jump_pressed and is_grounded():
-		vertical = up * sqrt(2.0 * gravity * float(rules.jump_height_m))
+		vertical = up * sqrt(2.0 * gravity * float(
+				sim.hoppers.config.ride_jump_m if mounted else rules.jump_height_m))
 		_ground_left = 0.0
 	# Hold jump while falling to open the glider.
 	gliding = input.jump and not swimming and not standing and velocity.dot(up) < -1.0 \
-			and p.inventory.get("glider", 0) > 0
+			and p.inventory.get("glider", 0) > 0 and not mounted
 	if gliding:
 		flat = flat.lerp(heading * sim.rule_for(net.local_id(), "glide_speed", "glide_speed"), 1.0 - exp(-3.0 * dt))
 		vertical = -up * sim.rule_for(net.local_id(), "glide_sink", "glide_sink")
@@ -237,7 +249,7 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 		net.request({"type": "fall", "speed": _fall_speed})
 	_walk_phase += flat.length() * dt * PlayerModel.phase_per_meter(p.sprinting)
 	_pose(up, heading if flat.length() < 0.3 else flat.normalized(), dt)
-	if input.hold and p.stamina > 5.0:
+	if input.hold and p.stamina > 5.0 and not mounted:
 		_try_climb()
 
 
@@ -389,8 +401,26 @@ func _pose(up: Vector3, face: Vector3, dt: float) -> void:
 	var speed := (velocity - up * velocity.dot(up)).length()
 	if mode == "ride":
 		speed = _ride_speed
-	_astronaut.animate(dt, mode, speed, state().sprinting, is_grounded(), gliding,
-			_swimming, _walk_phase, _climb_t)
+	var mounted: bool = state().mounted and mode == "walk"
+	_draw_mount(dt, mounted, speed)
+	_astronaut.animate(dt, "mount" if mounted else mode, speed, state().sprinting, is_grounded(),
+			gliding, _swimming, _walk_phase, _climb_t)
+
+
+func _draw_mount(dt: float, mounted: bool, speed: float) -> void:
+	if mounted and _mount == null:
+		_mount = HopperView.make()
+		_model.add_child(_mount)
+	elif not mounted and _mount != null:
+		_mount.queue_free()
+		_mount = null
+	var lift := 0.0
+	if mounted:
+		_hop_time += dt
+		var hop := HopperView.hop_height(_hop_time, speed > 0.5 and is_grounded())
+		_mount.position.y = -HALF_HEIGHT + hop
+		lift = HopperView.SEAT_M + hop
+	_astronaut.position.y = -HALF_HEIGHT + lift
 
 
 func update_camera() -> void:
@@ -399,6 +429,9 @@ func update_camera() -> void:
 	var look := heading.rotated(right, pitch)
 	var target := upos.sub(origin).to_v3() + up * 1.6
 	var distance := 0.0 if first_person else 6.0
+	if mode == "walk" and state().mounted:
+		distance = 0.0 if first_person else 7.5
+		target += up * HopperView.SEAT_M
 	if mode == "ship":
 		target = upos.sub(origin).to_v3() + up * 3.0
 		distance = 0.0 if first_person else 18.0

@@ -55,7 +55,7 @@ static func pick(mode: String, speed: float, sprinting: bool, grounded: bool,
 		gliding: bool, swimming: bool) -> String:
 	# Climbing and gliding pose the limbs in code, on top of the idle pose. The
 	# jump clips lift the whole body, which would stretch the legs.
-	if mode == "climb" or gliding:
+	if mode == "climb" or mode == "mount" or gliding:
 		return "Idle"
 	if swimming:
 		return "Walk"
@@ -185,6 +185,13 @@ func animate(dt: float, mode: String, speed: float, sprinting: bool, grounded: b
 			var foot := Vector3(SIDES[i] * 0.24, 0.14 + 0.06 * i, 0.42)
 			_reach(_legs[i], _ankles[i], foot, Vector3(0, 0, -1))
 			_place_foot(_legs[i], foot)
+	elif mode == "mount":
+		# Sit: the legs go down the sides, and the hands hold the neck.
+		for i in 2:
+			var foot := Vector3(SIDES[i] * 0.55, 0.35, -0.15)
+			_reach(_legs[i], _ankles[i], foot, Vector3(SIDES[i], 0, -1))
+			_place_foot(_legs[i], foot)
+			_reach(_arms[i], _wrists[i], Vector3(SIDES[i] * 0.18, 0.95, -0.45), Vector3(SIDES[i], -0.5, 0.2))
 	elif mode == "climb":
 		var swing := sin(climb_t * 90.0)
 		for i in 2:

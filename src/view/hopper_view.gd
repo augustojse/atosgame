@@ -7,14 +7,18 @@ var _nodes: Array[Node3D] = []
 var _last: Array[Vector3] = []
 var _face: Array[Vector3] = []
 var _time := 0.0
-var _material: ShaderMaterial
+
+## How high the back of an animal is above its feet, for a rider.
+const SEAT_M := 0.55
 
 
 func update(dt: float, origin: DVec3) -> void:
 	_time += dt
 	var herd: Array = sim.hoppers.herd
 	while _nodes.size() < herd.size():
-		_nodes.append(_make())
+		var node_new := make()
+		add_child(node_new)
+		_nodes.append(node_new)
 		_last.append(Vector3.ZERO)
 		_face.append(Vector3.ZERO)
 	while _nodes.size() > herd.size():
@@ -48,9 +52,13 @@ func update(dt: float, origin: DVec3) -> void:
 		head.rotation.x = -1.2 * (1.0 if asleep else graze)
 
 
-func _make() -> Node3D:
-	if _material == null:
-		_material = LowPoly.material(2.0)
+## The height of a hop above the ground, for an animal that moves.
+static func hop_height(time: float, moving: bool) -> float:
+	return absf(sin(time * 9.0)) * 0.3 if moving else 0.0
+
+
+static func make() -> Node3D:
+	var material := LowPoly.material(2.0)
 	var node := Node3D.new()
 	var body := Node3D.new()
 	node.add_child(body)
@@ -63,7 +71,7 @@ func _make() -> Node3D:
 		trunk.tube(Vector3(side * 0.35, 0.85, 0.45), Vector3(side * 0.45, 0.45, 0.8), 0.17, 0.1, 5, coat)
 		trunk.tube(Vector3(side * 0.45, 0.45, 0.8), Vector3(side * 0.42, 0.0, 0.4), 0.09, 0.05, 5, coat.darkened(0.3))
 		trunk.tube(Vector3(side * 0.22, 0.75, -0.35), Vector3(side * 0.24, 0.0, -0.45), 0.09, 0.04, 5, coat.darkened(0.3))
-	trunk.instance(_material, body)
+	trunk.instance(material, body)
 	var head := Node3D.new()
 	head.position = Vector3(0, 1.2, -0.4)
 	body.add_child(head)
@@ -74,6 +82,5 @@ func _make() -> Node3D:
 		m.tube(Vector3(side * 0.1, 0.68, -0.35), Vector3(side * 0.34, 1.15, -0.2), 0.06, 0.01, 4,
 				Color(0.95, 0.75, 0.35))
 		m.blob(Vector3(side * 0.15, 0.6, -0.55), Vector3(0.045, 0.045, 0.045), Color(0.1, 0.05, 0.1), 5, 3)
-	m.instance(_material, head)
-	add_child(node)
+	m.instance(material, head)
 	return node

@@ -703,7 +703,10 @@ func _context(input: PlayerInput) -> void:
 		var help := sim.helpable(net.local_id())
 		var push_range := float(sim.skitters.config.push_range_m) \
 				* (2.0 if sim.study.watched(p, "skitter") else 1.0)
-		if creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
+		if p.mounted:
+			prompt = "%s: get off" % use
+			action = {"type": "dismount"}
+		elif creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
 			prompt = "Hold %s: climb the %s" % [use, sim.creature_config.name]
 		elif sim.pack_near(player.upos) >= 0:
 			prompt = "%s: take your pack" % use
@@ -715,6 +718,9 @@ func _context(input: PlayerInput) -> void:
 		elif sim.can_comb(net.local_id()):
 			prompt = "%s: comb the ridgehopper" % use
 			action = {"type": "comb"}
+		elif sim.can_mount(net.local_id()):
+			prompt = "%s: ride the ridgehopper" % use
+			action = {"type": "mount"}
 		elif sim.skitters.pack.any(func(s: Dictionary) -> bool:
 				return s.pos.distance_to(player.upos) <= push_range) \
 				and p.inventory.get("cutter", 0) > 0:

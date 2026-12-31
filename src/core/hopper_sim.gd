@@ -77,6 +77,17 @@ func _grazing(dir: DVec3) -> bool:
 	return planet.biome(dir) == "steppe" and planet.height(dir) >= 1.0
 
 
+## An animal that carried a rider joins the herd where the rider got off, and
+## the herd grazes there from now on.
+func take_back(at: DVec3) -> void:
+	# Beside the rider, not inside them.
+	var pos := planet.surface_point(at.add(at.tangent().scaled(1.5)).normalized())
+	home = pos.copy()
+	herd.push_front({"pos": pos, "goal": null, "rest": float(config.rest_max_s), "flee": 0.0})
+	if herd.size() > int(config.herd):
+		herd.pop_back()
+
+
 func nearest(from: DVec3, range_m: float) -> int:
 	var best := -1
 	for i in herd.size():

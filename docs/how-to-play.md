@@ -73,6 +73,15 @@ You get experience (XP) from the things that you do. Every 2 levels give 1 talen
 
 To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
 
+## Ride a ridgehopper
+
+1. Make friends with the herd: watch it, then give it 1 bulbfruit.
+2. Stand next to an animal. Press E. If the comb prompt shows, comb it first.
+3. Move as you do on foot. The animal is faster than you: 9 m/s, or 13 m/s with Shift. Space makes a high jump.
+4. Press E to get off. The herd then grazes at that place.
+
+A ride takes no stamina. The animal does not swim, so deep water puts you on foot.
+
 ## Regions and landmarks
 
 Teyra has 8 regions. The top line of the screen shows the name of your region. Each region has one giant landmark.
