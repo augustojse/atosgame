@@ -75,6 +75,11 @@ func _place(label: Label, preset: Control.LayoutPreset, offset: Vector2, size: i
 	label.position += offset
 
 
+## Build mode needs the room for its own keys.
+func hide_help(hidden: bool) -> void:
+	_help.modulate.a = 0.0 if hidden else 1.0
+
+
 func toggle_help() -> void:
 	_help.visible = not _help.visible
 

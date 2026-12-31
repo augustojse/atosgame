@@ -21,6 +21,8 @@ var absent: Dictionary = {}
 ## Item id -> clock time when it grows back.
 var harvested: Dictionary = {}
 ## [{"kind": String, "pos": DVec3}]
+## Snap pieces of the bases.
+var building: Building
 var buildings: Array[Dictionary] = []
 var repaired: Dictionary = {}
 var pods_ready: Array[float] = []
@@ -38,6 +40,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	planet = Planet.new(planet_cfg)
 	rules = survival_cfg
 	items = item_cfg
+	building = Building.new(planet, GameData.load_json("pieces"))
 	creature_config = creature_cfg
 	flight_config = flight_cfg
 	spawn_dir = planet.find_spawn()
@@ -243,6 +246,10 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _craft(id, p, String(action.get("recipe", "")))
 		"build":
 			return _build(id, p, String(action.get("kind", "")))
+		"place":
+			return action.get("spot") is Dictionary and _place(id, p, String(action.get("kind", "")), action.spot)
+		"unplace":
+			return action.get("spot") is Dictionary and _unplace(id, p, action.spot)
 		"repair":
 			return _repair(id, p, String(action.get("part", "")))
 		"drink":
@@ -381,6 +388,42 @@ func _build(id: int, p: Dictionary, kind: String) -> bool:
 	_pay(p, info.cost)
 	buildings.append({"kind": kind, "pos": planet.surface_point(dir)})
 	event.emit(id, "Built: %s." % info.name)
+	return true
+
+
+func _place(id: int, p: Dictionary, kind: String, spot: Dictionary) -> bool:
+	if p.in_ship or p.riding or not spot.has_all(["base", "origin", "yaw", "key", "rot"]):
+		return false
+	var why := building.problem(kind, spot)
+	if why == "" and p.pos.distance_to(building.spot_position(spot)) > float(building.data.reach_m):
+		why = "That is too far away."
+	if why == "" and not _can_pay(p, building.data.pieces[kind].cost):
+		why = "You do not have the materials."
+	if why != "":
+		event.emit(id, why)
+		return false
+	_pay(p, building.data.pieces[kind].cost)
+	return building.place(kind, spot)
+
+
+func _unplace(id: int, p: Dictionary, spot: Dictionary) -> bool:
+	if p.in_ship or p.riding or not spot.has_all(["base", "origin", "yaw", "key", "rot"]):
+		return false
+	var key: Variant = building.piece_at(spot)
+	if key == null or p.pos.distance_to(building.spot_position(spot)) > float(building.data.reach_m):
+		return false
+	if not building.can_remove(spot.base, key):
+		event.emit(id, "Remove the pieces that it holds up first.")
+		return false
+	var kind: String = building.bases[spot.base].pieces[key][0]
+	var cost: Dictionary = building.data.pieces[kind].cost
+	for item in cost:
+		if count(id, item) + int(cost[item]) > int(rules.inventory_stack):
+			event.emit(id, "You cannot carry the materials.")
+			return false
+	building.remove(spot.base, key)
+	for item in cost:
+		p.inventory[item] = count(id, item) + int(cost[item])
 	return true
 
 
@@ -617,7 +660,7 @@ func snapshot() -> Dictionary:
 	var dropped: Array = []
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
-	return {"packs": dropped, "skitters": skitters.snapshot(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	return {"building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
@@ -659,6 +702,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 		next[id] = p
 	players = next
 	harvested = s.harvested.duplicate()
+	building.apply(s.get("building", {}))
 	buildings.clear()
 	for b in s.buildings:
 		buildings.append({"kind": b[0], "pos": DVec3.from_array(b[1])})

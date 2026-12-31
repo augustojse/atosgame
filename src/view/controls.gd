@@ -12,6 +12,7 @@ const BUTTONS := {
 	"eat": [KEY_F, "F", JOY_BUTTON_RIGHT_SHOULDER, "RB"],
 	"fill": [KEY_C, "C", JOY_BUTTON_DPAD_UP, "D-pad up"],
 	"remove": [KEY_X, "X", JOY_BUTTON_DPAD_LEFT, "D-pad left"],
+	"build": [KEY_B, "B", JOY_BUTTON_DPAD_DOWN, "D-pad down"],
 	"sprint": [KEY_SHIFT, "Shift", JOY_BUTTON_LEFT_STICK, "press left stick"],
 	"camera": [KEY_V, "V", JOY_BUTTON_RIGHT_STICK, "press right stick"],
 	"help": [KEY_H, "H", JOY_BUTTON_BACK, "Back"],
@@ -22,6 +23,8 @@ const BUTTONS := {
 	"debug_repair": [KEY_F9, "F9", -1, ""],
 }
 const KEYS_ONLY := {
+	"piece_next": KEY_BRACKETRIGHT, "piece_back": KEY_BRACKETLEFT,
+	"level_up": KEY_PAGEUP, "level_down": KEY_PAGEDOWN,
 	"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5,
 	"craft_5": KEY_6, "build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
 }
@@ -83,7 +86,7 @@ static func label(action: String, pad: bool) -> String:
 static func help_text(pad: bool) -> String:
 	if pad:
 		return "Left stick move, right stick look, press left stick to sprint\n" \
-			+ "A jump (hold to glide), X use / climb (hold), Y repair\n" \
+			+ "A jump (hold to glide), X use / climb (hold), Y repair, D-pad down build\n" \
 			+ "LB drink, RB eat, D-pad up fill flask, D-pad left remove\n" \
 			+ "Press right stick for the camera, Back for help\n" \
 			+ "Start: menu, to make and build things. Ship: A up, B down"
@@ -91,7 +94,8 @@ static func help_text(pad: bool) -> String:
 		+ "E use / climb (hold), Q drink, F eat, C fill flask\n" \
 		+ "1 cutter, 2 flask, 3 plate, 4 fuel cell, 5 roast, 6 glider\n" \
 		+ "F1 campfire, F2 workbench, F3 smelter, F4 bed\n" \
-		+ "R repair, X remove, F5 save, V camera, M sound, H help\n" \
+		+ "B build mode, R repair, X remove, H help\n" \
+		+ "F5 save, V camera, M sound\n" \
 		+ "Space (hold) glide. Ship: Space up, Ctrl down. Esc menu"
 
 

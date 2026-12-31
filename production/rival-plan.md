@@ -78,7 +78,7 @@ Its order does not change. Start these items after it releases `src/`.
 
 - [x] **B1.** Co-op test with 4 players and network measurements. Results: `production/qa/evidence/coop-b1.md`. Not tested on 2 real computers.
 - [x] **B2.** Full save and load for co-op worlds. Tested on one computer, not on 2 real computers.
-- [ ] **B3.** Snap building, 30 pieces.
+- [x] **B3.** Snap building, 30 pieces. A 500 piece base is not yet timed on the PC.
 - [ ] **B4.** Skills and talents, first two disciplines, then all six.
 - [ ] **B5.** One giant task that needs two or more players.
 - [ ] **B6.** Creature study: scan, observe, help. Knowledge opens new actions.

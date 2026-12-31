@@ -50,6 +50,17 @@ To skip the start menu, add `-- --no-menu` to the run command.
 
 No person tested the gamepad with real hardware yet.
 
+## Build a base
+1. Press **B** (D-pad down) to start build mode. A preview shows where the piece goes.
+2. Press **[** or **]** (LB, RB) to choose one of 30 pieces. The line shows the cost.
+3. Press **E** (X) to place it. A red preview does not fit there.
+
+- Floors and furniture go in the cell ahead. Walls go on the edge of your own cell that you face.
+- Press **R** (Y) to turn. Press **PageUp** or **PageDown** (D-pad up) to change the level.
+- Press **X** (D-pad left) to remove the piece in the preview. You get all materials back.
+- A piece needs the ground or a supported piece. It can reach 4 cells from the ground.
+- Press **B** again to stop.
+
 ## Co-op for up to 4 players (early)
 1. On the first computer, choose "Host co-op" in the menu.
 2. On each other computer, choose "Join co-op", type the address of the host, then press "Join".
