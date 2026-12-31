@@ -1,0 +1,51 @@
+# Atos: game concept
+
+Status: Draft by Claude, not reviewed. "Atos" is the repository name and a working title.
+Stage order follows `production/roadmap.md`.
+
+## Pitch
+
+A co-op survival and exploration RPG in a living galaxy. The player starts small on one wild moon,
+learns how giant life works, and then travels to planets, stars and the far galaxy.
+
+## Pillars
+
+1. **Living giants.** Big plants and animals are places, not scenery and not loot.
+2. **Seamless scale.** The player goes from a leaf to the galaxy with no menu in between.
+3. **Know the world, grow strong.** Knowledge and new abilities matter more than bigger numbers.
+4. **Build a home, then leave it.** Camps matter, and travel gives new reasons to build.
+
+Anti-pillars: no constant hunger pressure, no required killing of giants, no pay-to-win, no empty planets for the sake of a big number.
+
+## Core loop
+
+| Time scale | Loop |
+|---|---|
+| 30 seconds | Move, look, gather, react to creatures |
+| 10 minutes | Pick a target on the horizon, travel, bring materials home |
+| 1-3 hours | Meet a giant, unlock a tool or ability, reach a new area |
+| Many sessions | Upgrade ship and camp, reach a new world or star |
+
+## Setting (original)
+
+Long ago, unknown builders planted life along a chain of worlds called the Long Garden.
+Their gardens now grow without care. The player is a surveyor whose ship, the *Lark*, failed above Teyra.
+The giants carry parts of the old gardens. Survey beacons give pieces of the history. No long cutscenes.
+
+## Stages
+
+| Stage | Player gets | Main design files |
+|---|---|---|
+| 1. One planet | Survive, climb an Orrun, fly to orbit (solo) | `stage-1-first-world.md` |
+| 2. Play together | Co-op, building, save, first skills | `building.md`, `progression-and-skills.md`, `multiplayer.md` |
+| 3. One star system | Several worlds, more giants, full skills | `flora-and-fauna.md`, `world-generation.md`, `space-travel.md` |
+| 4. The galaxy | Star travel, endless systems, long-term goals | `space-travel.md`, `world-generation.md` |
+
+## Look
+
+Stylized low poly with flat or soft-shaded faces, strong silhouettes, rich light, fog and night glow.
+Third person by default, with a first-person toggle.
+
+## Defaults that need Augusto's answer (Claude picked these)
+
+2-8 player co-op with a player host; Godot 4 unless research finds a better engine; only assets with licenses that permit sale.
