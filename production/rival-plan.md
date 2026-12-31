@@ -68,9 +68,9 @@ Two threads already own these items.
 |---|---|---|---|
 | [ ] **P1** | The world randomly turns white | The cause is named. Screenshots over a 10 minute run keep the ground colors. | "Build first playable planet". Cause: idle chunks were freed. Fix merged (PR 43). PC check open. |
 | [ ] **P2** | The text at the screen edge is cut off (seen in the screenshot) | All text fits at 1280x720, 1920x1080 and after a window resize. | "Build first playable planet". Fix merged: the window fits the screen. PC check open. |
-| [ ] **P3** | The controls are too messy | 10 game actions or fewer on screen: move, look, jump, sprint, interact, use tool, inventory, build, scan, menu. **Person.** | "Build first playable planet" |
-| [ ] **P4** | The player needs an inventory | One inventory screen shows, uses and crafts items with mouse or gamepad. | "Build first playable planet" |
-| [ ] **P5** | The player needs a build menu | One build menu replaces the build shortcut keys. | "Build first playable planet" |
+| [ ] **P3** | The controls are too messy | 10 game actions or fewer on screen: move, look, jump, sprint, interact, use tool, inventory, build, scan, menu. **Person.** | "Build first playable planet". Done: 9 actions on screen. **Person** check open. |
+| [ ] **P4** | The player needs an inventory | One inventory screen shows, uses and crafts items with mouse or gamepad. | "Build first playable planet". Done: Tab opens the inventory. |
+| [ ] **P5** | The player needs a build menu | One build menu replaces the build shortcut keys. | "Build first playable planet". Done: B opens the build menu. |
 | [x] **P6** | Models are too simple | 20 to 30% more triangles on the player, creatures and plants. The counts are in the PR. | "Improve models, lighting and view distance" |
 | [x] **P7** | The graphics need work: dynamic lighting | Sun shadows move with the day. Campfires, glow plants and tools light the ground. | "Improve models, lighting and view distance" |
 | [x] **P8** | LODs to see farther | The view reaches twice as far as before. No visible jump between detail levels. | "Improve models, lighting and view distance" |

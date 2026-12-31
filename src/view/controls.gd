@@ -7,28 +7,26 @@ const BUTTONS := {
 	"jump": [KEY_SPACE, "Space", JOY_BUTTON_A, "A"],
 	"use": [KEY_E, "E", JOY_BUTTON_X, "X"],
 	"down": [KEY_CTRL, "Ctrl", JOY_BUTTON_B, "B"],
-	"repair": [KEY_R, "R", JOY_BUTTON_Y, "Y"],
-	"drink": [KEY_Q, "Q", JOY_BUTTON_LEFT_SHOULDER, "LB"],
-	"eat": [KEY_F, "F", JOY_BUTTON_RIGHT_SHOULDER, "RB"],
-	"fill": [KEY_C, "C", JOY_BUTTON_DPAD_UP, "D-pad up"],
-	"remove": [KEY_X, "X", JOY_BUTTON_DPAD_LEFT, "D-pad left"],
+	"inventory": [KEY_TAB, "Tab", JOY_BUTTON_Y, "Y"],
 	"build": [KEY_B, "B", JOY_BUTTON_DPAD_DOWN, "D-pad down"],
 	"study": [KEY_T, "T", JOY_BUTTON_DPAD_RIGHT, "D-pad right"],
 	"sprint": [KEY_SHIFT, "Shift", JOY_BUTTON_LEFT_STICK, "press left stick"],
+	"pause": [KEY_ESCAPE, "Esc", JOY_BUTTON_START, "Start"],
+	# Build mode only.
+	"turn": [KEY_R, "R", JOY_BUTTON_Y, "Y"],
+	"remove": [KEY_X, "X", JOY_BUTTON_DPAD_LEFT, "D-pad left"],
+	"piece_back": [KEY_BRACKETLEFT, "[", JOY_BUTTON_LEFT_SHOULDER, "LB"],
+	"piece_next": [KEY_BRACKETRIGHT, "]", JOY_BUTTON_RIGHT_SHOULDER, "RB"],
+	"level_cycle": [KEY_NONE, "D-pad up", JOY_BUTTON_DPAD_UP, "D-pad up"],
+	# Extras that the screen does not list.
 	"camera": [KEY_V, "V", JOY_BUTTON_RIGHT_STICK, "press right stick"],
 	"help": [KEY_H, "H", JOY_BUTTON_BACK, "Back"],
-	"pause": [KEY_ESCAPE, "Esc", JOY_BUTTON_START, "Start"],
 	"sound": [KEY_M, "M", -1, ""],
 	"save": [KEY_F5, "F5", -1, ""],
 	"return": [KEY_BACKSPACE, "Backspace", -1, ""],
 	"debug_repair": [KEY_F9, "F9", -1, ""],
 }
-const KEYS_ONLY := {
-	"piece_next": KEY_BRACKETRIGHT, "piece_back": KEY_BRACKETLEFT,
-	"level_up": KEY_PAGEUP, "level_down": KEY_PAGEDOWN,
-	"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5,
-	"craft_5": KEY_6, "build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
-}
+const KEYS_ONLY := {"level_up": KEY_PAGEUP, "level_down": KEY_PAGEDOWN}
 ## action -> [key, stick axis, stick direction]
 const MOVES := {
 	"left": [KEY_A, JOY_AXIS_LEFT_X, -1.0],
@@ -55,7 +53,10 @@ static func setup() -> void:
 		var spec: Array = BUTTONS[action]
 		if not _add(action):
 			continue
-		_add_key(action, spec[0])
+		if spec[0] != KEY_NONE:
+			_add_key(action, spec[0])
+		if action == "inventory":
+			_add_key(action, KEY_I)
 		if spec[2] >= 0:
 			var button := InputEventJoypadButton.new()
 			button.button_index = spec[2]
@@ -86,18 +87,14 @@ static func label(action: String, pad: bool) -> String:
 
 static func help_text(pad: bool) -> String:
 	if pad:
-		return "Left stick move, right stick look, press left stick to sprint\n" \
-			+ "A jump (hold to glide), X use / climb (hold), Y repair, D-pad down build\n" \
-			+ "LB drink, RB eat, D-pad up fill flask, D-pad left remove, D-pad right scan\n" \
-			+ "Press right stick for the camera, Back for help\n" \
-			+ "Start: menu, to make and build things. Ship: A up, B down"
-	return "WASD move, mouse look, Shift sprint, Space jump\n" \
-		+ "E use / climb (hold), Q drink, F eat, C fill flask\n" \
-		+ "1 cutter, 2 flask, 3 plate, 4 fuel cell, 5 roast, 6 glider\n" \
-		+ "F1 campfire, F2 workbench, F3 smelter, F4 bed\n" \
-		+ "T scan creature, B build mode, R repair, X remove, H help\n" \
-		+ "F5 save, V camera, M sound\n" \
-		+ "Space (hold) glide. Ship: Space up, Ctrl down. Esc menu"
+		return "Left stick move, right stick look, press left stick sprint\n" \
+			+ "A jump (hold to glide), X interact\n" \
+			+ "Y inventory, D-pad down build, D-pad right scan\n" \
+			+ "Start menu. Back hides this text."
+	return "WASD move, mouse look, Shift sprint\n" \
+		+ "Space jump (hold to glide), E interact\n" \
+		+ "Tab inventory, B build, T scan\n" \
+		+ "Esc menu. H hides this text."
 
 
 static func _add(action: String) -> bool:

@@ -5,8 +5,8 @@ Write one line for each problem: what you did, what you saw, what you expected.
 
 ## Start (5 minutes)
 1. Follow the steps at the top of the screen.
-2. Gather 3 stone and 4 fiber. Make a cutter (key 1).
-3. Build a campfire (F1).
+2. Gather 3 stone and 4 fiber. Make a cutter (press Tab, then "Cutter").
+3. Build a campfire (press B, then "Campfire").
 
 Judge:
 - Did you know what to do at each moment?

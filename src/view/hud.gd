@@ -100,11 +100,8 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 		_bars[key].value = p[key]
 	_goal.text = sim.objective(id)
 	if pad:
-		# The goals name keys. A gamepad makes and repairs through other buttons.
-		for key: String in ["(1)", "(3)", "(4)", "(F1)", "(F2)", "(F3)"]:
-			_goal.text = _goal.text.replace(key, "(Start menu)")
-		_goal.text = _goal.text.replace("(R)", "(Y)").replace("(E)", "(X)") \
-				.replace("hold E", "hold X")
+		# The goals name keys, and a gamepad has other buttons.
+		_goal.text = _goal.text.replace("(E)", "(X)").replace("hold E", "hold X")
 	var alt := sim.planet.altitude(p.pos)
 	var lines := "%s, %s   %s   altitude %d m" % [sim.planet.config.name,
 			sim.regions.data.regions[int(p.region)].name,
@@ -116,14 +113,8 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 	if sim.creature.warning_left > 0.0:
 		lines += "\nThe %s is going to shake. Hold %s." % [sim.creature_config.name, Controls.label("use", pad)]
 	_info.text = lines
-	var bag := ""
-	for item in p.inventory:
-		bag += "%s  %d\n" % [String(item).capitalize(), p.inventory[item]]
-	if p.flask > 0:
-		bag += "Flask drinks  %d\n" % p.flask
-	var fixed: Array = sim.repaired.keys()
-	bag += "Repairs %d/%d" % [fixed.size(), sim.items.repairs.size()]
-	_inventory.text = bag
+	# The bag is on the inventory page. The screen keeps only the main goal.
+	_inventory.text = "Repairs %d/%d" % [sim.repaired.size(), sim.items.repairs.size()]
 	_prompt.text = prompt
 	_message_time -= dt
 	_message.visible = _message_time > 0.0

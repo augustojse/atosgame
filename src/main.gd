@@ -7,8 +7,6 @@ const REBASE_DISTANCE := 500.0
 const FOG_DENSITY := 0.00045
 ## Fog halves about every 170 m of height, so the land shows from the air.
 const FOG_HEIGHT_M := 250.0
-const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
-const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bulbfruit", "glider"]
 ## Right stick turn speed, in radians per second.
 const PAD_LOOK := 2.6
 
@@ -174,8 +172,9 @@ func _setup_menu() -> void:
 	menu.settings = settings
 	menu.skill_rows = _skill_rows
 	menu.creature_rows = _creature_rows
-	menu.recipes = sim.items.recipes
 	menu.buildings = sim.items.buildings
+	menu.pieces = sim.building.data.pieces
+	menu.inventory_rows = _inventory_rows
 	menu.chosen.connect(_on_menu)
 	menu.setting_changed.connect(func(key: String, value: Variant) -> void:
 		settings.put(key, value)
@@ -257,6 +256,54 @@ func _creature_rows() -> Array:
 			rows.append("   To help it: bring %d %s%s." % [info.amount, info.food,
 					" to its head" if species == "orrun" else ""])
 	return rows
+
+
+## The lines of the inventory page: {"text"} for a line, and {"text",
+## "command", "argument", "open"} for a button.
+func _inventory_rows() -> Array:
+	var id := net.local_id()
+	var p: Dictionary = sim.players[id]
+	var rows: Array = [{"text": "You carry:"}]
+	for item: String in p.inventory:
+		rows.append({"text": "   %s  %d" % [item.replace("_", " ").capitalize(), p.inventory[item]]})
+	if p.inventory.is_empty():
+		rows.append({"text": "   Nothing yet."})
+	if sim.count(id, "bulbfruit") + sim.count(id, "roast_bulbfruit") > 0:
+		rows.append({"text": "Eat a bulbfruit", "command": "eat", "argument": "",
+				"open": p.food < float(sim.rules.max_food)})
+	if p.flask > 0:
+		rows.append({"text": "Drink from the flask (%d left)" % p.flask, "command": "drink",
+				"argument": "", "open": p.water < float(sim.rules.max_water)})
+	rows.append({"text": "Make:"})
+	for recipe: String in sim.items.recipes:
+		var info: Dictionary = sim.items.recipes[recipe]
+		var why := ""
+		if recipe in ["cutter", "flask", "glider"] and sim.count(id, recipe) > 0:
+			why = "you have one"
+		elif not sim.has_station(info.station, p.pos):
+			why = "stand near a %s" % info.station
+		else:
+			for item: String in info.cost:
+				if sim.count(id, item) < int(info.cost[item]):
+					why = "not enough materials"
+		rows.append({"text": "%s  (%s)%s" % [info.name, GameMenu.cost_text(info),
+				"" if why == "" else " - " + why],
+				"command": "craft", "argument": recipe, "open": why == ""})
+	rows.append({"text": "The Lark:"})
+	for part: String in sim.items.repairs:
+		var info: Dictionary = sim.items.repairs[part]
+		rows.append({"text": "   %s: %s" % [info.name,
+				"repaired" if sim.repaired.has(part) else "needs " + GameMenu.cost_text(info)]})
+	return rows
+
+
+## A client hears about its items a moment later, so watch for the change.
+func _update_inventory_page() -> void:
+	if menu.page != "inventory" or not sim.players.has(net.local_id()):
+		return
+	var rows := _inventory_rows()
+	if rows != menu.shown_rows:
+		menu.refresh_inventory()
 
 
 ## The unknown species that the camera looks at, or "".
@@ -365,6 +412,15 @@ func _on_menu(command: String, argument: String) -> void:
 			net.request({"type": "respec"})
 		"craft":
 			net.request({"type": "craft", "recipe": argument})
+		"eat", "drink":
+			net.request({"type": command})
+		"piece":
+			_piece = sim.building.data.pieces.keys().find(argument)
+			_level = 0
+			build_mode = player.mode == "walk"
+			_close_menu()
+		"pick_up":
+			net.request({"type": "remove"})
 			_close_menu()
 		"build":
 			net.request({"type": "build", "kind": argument})
@@ -455,6 +511,31 @@ func _input(event: InputEvent) -> void:
 		pad = true
 	elif event is InputEventKey or event is InputEventMouseButton:
 		pad = false
+	if _page_key(event):
+		get_viewport().set_input_as_handled()
+
+
+## Tab and B open and close their pages. The menu would use Tab for itself, so
+## this comes before it.
+func _page_key(event: InputEvent) -> bool:
+	for pair: Array in [["inventory", "inventory"], ["build", "build"]]:
+		if not event.is_action_pressed(pair[0]):
+			continue
+		if menu.is_open():
+			if menu.page != pair[1]:
+				return false
+			_close_menu()
+		elif pair[0] == "build" and build_mode:
+			build_mode = false
+		elif pair[0] == "build" and player.mode != "walk":
+			return false
+		elif pair[0] == "inventory" and build_mode:
+			return false
+		else:
+			menu.open(pair[1])
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -554,6 +635,7 @@ func _process(dt: float) -> void:
 	building_view.update(origin)
 	_update_build_mode()
 	_update_skills_page()
+	_update_inventory_page()
 	_update_ship()
 	_update_sky()
 	_update_buildings()
@@ -589,7 +671,6 @@ func _context(input: PlayerInput) -> void:
 	var gather_reach: float = sim.rule_for(net.local_id(), "gather_reach", "reach_m")
 	var action := {}
 	var use := Controls.label("use", pad)
-	var repair := Controls.label("repair", pad)
 	prompt = ""
 	if build_mode:
 		return
@@ -646,9 +727,12 @@ func _context(input: PlayerInput) -> void:
 			prompt = "%s: board the Lark" % use
 			action = {"type": "board"}
 		elif near_ship:
-			prompt = "%s: repair the Lark" % repair
+			prompt = "%s: repair the Lark" % use
+			action = {"type": "repair"}
 		elif sim.planet.near_water(player.upos.normalized(), reach):
-			prompt = "%s: drink   %s: fill flask" % [Controls.label("drink", pad), Controls.label("fill", pad)]
+			prompt = "%s: drink" % use if sim.count(net.local_id(), "flask") == 0 \
+					else "%s: drink and fill the flask" % use
+			action = {"type": "water"}
 	var unknown := _scan_target() if player.mode != "ship" else ""
 	if unknown != "":
 		var line := "%s: scan the creature" % Controls.label("study", pad)
@@ -656,12 +740,27 @@ func _context(input: PlayerInput) -> void:
 		if _just("study"):
 			net.request({"type": "scan", "species": unknown})
 	if input.use_pressed and not action.is_empty():
-		net.request(action)
+		_interact(action)
 		if action.type == "leave" and not player.state().in_ship:
 			player.leave_ship()
 	# A client hears from the host later that it left the ship.
 	if player.mode == "ship" and not player.state().in_ship:
 		player.leave_ship()
+
+
+## Some things that E does are more than one request.
+func _interact(action: Dictionary) -> void:
+	match String(action.type):
+		"repair":
+			for part in sim.items.repairs:
+				net.request({"type": "repair", "part": part})
+			if sim.repaired.size() < sim.items.repairs.size():
+				hud.show_message("The inventory shows what the Lark needs.")
+		"water":
+			net.request({"type": "fill"})
+			net.request({"type": "drink"})
+		_:
+			net.request(action)
 
 
 ## A client hears about a new talent a moment later, so watch for the change.
@@ -710,18 +809,18 @@ func _update_build_mode() -> void:
 
 ## The buttons of build mode. It takes over some keys of the other actions.
 func _build_keys() -> void:
-	if _just("piece_next") or (pad and _just("eat")):
+	if _just("piece_next"):
 		_piece += 1
-	if _just("piece_back") or (pad and _just("drink")):
+	if _just("piece_back"):
 		_piece -= 1
 	if _just("level_up"):
 		_level = mini(_level + 1, 3)
 	if _just("level_down"):
 		_level = maxi(_level - 1, -1)
 	# The gamepad has one button for the level, so it goes around.
-	if pad and _just("fill"):
+	if _just("level_cycle"):
 		_level = posmod(_level + 2, 5) - 1
-	if _just("repair"):
+	if _just("turn"):
 		_turn += 1
 	if _just("use"):
 		net.request({"type": "place", "kind": piece_kind(), "spot": _build_spot()})
@@ -734,9 +833,6 @@ func _just(action: String) -> bool:
 
 
 func _hotkeys() -> void:
-	if _just("build") and player.mode == "walk":
-		build_mode = not build_mode
-		_level = 0
 	if _just("save"):
 		save_game()
 		hud.show_message("Saved.")
@@ -748,26 +844,8 @@ func _hotkeys() -> void:
 		hud.show_message(soundscape.cycle_mode())
 	if build_mode:
 		_build_keys()
-		return
-	if _just("drink"):
-		net.request({"type": "drink"})
-	if _just("eat"):
-		net.request({"type": "eat"})
-	if _just("fill"):
-		net.request({"type": "fill"})
-	if _just("repair"):
-		for part in sim.items.repairs:
-			net.request({"type": "repair", "part": part})
-	if _just("debug_repair"):
+	elif _just("debug_repair"):
 		net.request({"type": "debug_repair"})
-	for i in CRAFT_KEYS.size():
-		if _just("craft_%d" % i):
-			net.request({"type": "craft", "recipe": CRAFT_KEYS[i]})
-	for i in BUILD_KEYS.size():
-		if _just("build_%d" % i):
-			net.request({"type": "build", "kind": BUILD_KEYS[i]})
-	if _just("remove"):
-		net.request({"type": "remove"})
 
 
 ## Hold Backspace when stuck. The wait stops it from being a shortcut.
