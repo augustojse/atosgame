@@ -11,7 +11,7 @@ const SPRINT_SPEED := 5.5
 var sim: GameSim
 ## Mesh cells along a cube face edge, to find the drawn ground.
 var ground_cells := 0
-## id -> {"node": Node3D, "model": PlayerModel, "pos": DVec3, "speed": float, "phase": float}
+## id -> {"node": Node3D, "model": PlayerModel, "tag": Label3D, "pos": DVec3, "speed": float, "phase": float}
 var _shown := {}
 
 
@@ -38,6 +38,7 @@ func _draw(dt: float, id: int, p: Dictionary, origin: DVec3) -> void:
 	if not _shown.has(id):
 		_shown[id] = _make(p.pos)
 	var s: Dictionary = _shown[id]
+	s.tag.text = "Player %d" % p.number
 	var target: DVec3 = p.pos
 	var before: DVec3 = s.pos
 	var far := before.distance_to(target) > SNAP_M
@@ -73,7 +74,6 @@ func _make(pos: DVec3) -> Dictionary:
 	tag.position = Vector3(0, 2.3, 0)
 	tag.pixel_size = 0.008
 	tag.outline_size = 10
-	tag.text = "Player %d" % (_shown.size() + 2)
 	node.add_child(tag)
 	add_child(node)
-	return {"node": node, "model": model, "pos": pos.copy(), "speed": 0.0, "phase": 0.0}
+	return {"node": node, "model": model, "tag": tag, "pos": pos.copy(), "speed": 0.0, "phase": 0.0}

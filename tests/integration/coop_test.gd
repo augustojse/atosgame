@@ -51,6 +51,12 @@ func test_four_players_see_each_other_and_a_fifth_stays_out() -> void:
 	await _wait(1.5)
 	for net in nets:
 		check_eq(net.sim.players.size(), 4, "%s sees four players" % net.get_parent().name)
+		for other in nets:
+			var id := other.local_id()
+			check_eq(net.sim.players[id].number, host.sim.players[id].number, "all agree on the number")
+	var numbers := host.sim.players.values().map(func(p: Dictionary) -> int: return p.number)
+	numbers.sort()
+	check_eq(numbers, [1, 2, 3, 4], "each player has their own number")
 
 	for i in range(1, 4):
 		var at: DVec3 = host.sim.players[nets[i].local_id()].pos
@@ -145,3 +151,49 @@ func test_the_other_players_are_drawn_and_move() -> void:
 	check_eq(others.count(), 0, "gone when the player leaves")
 	others.queue_free()
 	await frames(1)
+
+
+func test_a_player_who_joins_again_gets_their_things_back() -> void:
+	var host := _peer("Back0")
+	check_eq(host.host(PORT + 1), OK, "host")
+	host.sim.add_player(1)
+	var first := _peer("Back1")
+	first.identity = "computer-a"
+	first.join("127.0.0.1", PORT + 1)
+	first.sim.add_player(first.local_id())
+	await _wait(1.0)
+	var id := first.local_id()
+	var sim := host.sim
+	sim.players[id].inventory = {"stone": 7}
+	var spot := sim.planet.surface_point(
+			sim.ship_pos.add(sim.ship_pos.tangent().scaled(60.0)).normalized())
+	first.sim.report_motion(id, spot, false, false, false)
+	await _wait(0.6)
+	first.close()
+	await _wait(1.5)
+	check(sim.absent.has("computer-a"), "the host keeps them")
+
+	# The host saves, stops, and loads the world again.
+	var path := "user://test_coop_save.dat"
+	check_eq(SaveGame.write(sim, {}, path), OK, "save")
+	var later := GameSim.create()
+	SaveGame.apply(later, SaveGame.read(later, path))
+	DirAccess.remove_absolute(path)
+	check_eq(later.players.size(), 1, "only the host is in the loaded world")
+	check_eq(later.absent["computer-a"].inventory, {"stone": 7}, "things are in the save")
+	host.sim = later
+
+	var again := _peer("Back2")
+	again.identity = "computer-a"
+	again.join("127.0.0.1", PORT + 1)
+	again.sim.add_player(again.local_id())
+	await _wait(1.5)
+	var mine: Dictionary = again.sim.players[again.local_id()]
+	check_eq(mine.inventory, {"stone": 7}, "the things are back")
+	check(mine.pos.distance_to(spot) < 1.0, "the place is back")
+	check(mine.warps > 0, "the player is moved there")
+	check(not later.absent.has("computer-a"), "no longer away")
+	for net: NetSession in [again, first, host]:
+		net.close()
+		net.get_parent().queue_free()
+	await frames(2)

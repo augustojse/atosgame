@@ -16,6 +16,8 @@ var ship_pos: DVec3
 ## Seconds of game time. Day begins at 0; a new game starts in the morning.
 var clock: float = 0.0
 var players: Dictionary = {}
+## token -> player who left, with their place and things. Only the host has these.
+var absent: Dictionary = {}
 ## Item id -> clock time when it grows back.
 var harvested: Dictionary = {}
 ## [{"kind": String, "pos": DVec3}]
@@ -100,9 +102,19 @@ func add_player(id: int) -> Dictionary:
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
 		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
-		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false,
+		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
+		"number": _free_number(),
 	}
 	return players[id]
+
+
+## The lowest player number that nobody uses. The host's choice reaches everyone.
+func _free_number() -> int:
+	var used := players.values().map(func(p: Dictionary) -> int: return p.number)
+	var number := 1
+	while number in used:
+		number += 1
+	return number
 
 
 ## The host starts at the start point. Others start around it, not inside it.
@@ -116,7 +128,72 @@ func _start_for(id: int) -> DVec3:
 
 
 func remove_player(id: int) -> void:
+	if players.has(id) and players[id].get("token", "") != "":
+		absent[players[id].token] = _parked(players[id])
 	players.erase(id)
+
+
+## A player who joins gets back what they had here. `token` names their computer.
+func claim(id: int, token: String) -> bool:
+	if not players.has(id) or token == "":
+		return false
+	for other: Dictionary in players.values():
+		if other.get("token", "") == token:
+			return false
+	if absent.has(token):
+		var saved: Dictionary = absent[token]
+		# A new warp count tells their computer to move to the saved place.
+		saved.warps = int(saved.warps) + int(players[id].warps) + 1
+		saved.number = players[id].number
+		players[id] = saved
+		absent.erase(token)
+	players[id].token = token
+	return true
+
+
+## A copy of a player who stands on the ground, out of the ship and off the beast.
+func _parked(p: Dictionary) -> Dictionary:
+	var out := p.duplicate(true)
+	out.pos = p.pos.copy()
+	if p.in_ship or p.riding or p.climbing:
+		out.pos = planet.surface_point(p.pos.normalized(), 0.3)
+	for key in ["in_ship", "riding", "climbing", "gliding", "sprinting"]:
+		out[key] = false
+	return out
+
+
+## The state for the save file: the host, and everyone else by their computer.
+func save_state() -> Dictionary:
+	var state := snapshot()
+	var away := {}
+	for token: String in absent:
+		away[token] = absent[token]
+	for id: int in players:
+		if id != 1 and players[id].get("token", "") != "":
+			away[players[id].token] = _parked(players[id])
+	for token: String in away:
+		var p: Dictionary = away[token].duplicate(true)
+		p.pos = away[token].pos.to_array()
+		away[token] = p
+	state.absent = away
+	for id: int in state.players.keys():
+		if id != 1:
+			state.players.erase(id)
+	return state
+
+
+func load_state(state: Dictionary) -> void:
+	apply_snapshot(state, -1)
+	# Nobody else is connected yet.
+	for id: int in players.keys():
+		if id != 1:
+			players.erase(id)
+	absent = {}
+	var away: Dictionary = state.get("absent", {})
+	for token: String in away:
+		var p: Dictionary = away[token].duplicate(true)
+		p.pos = DVec3.from_array(away[token].pos)
+		absent[token] = p
 
 
 ## Movement is owned by the player's own computer; the sim records it.
@@ -531,6 +608,8 @@ func snapshot() -> Dictionary:
 	for id in players:
 		var p: Dictionary = players[id].duplicate(true)
 		p.pos = players[id].pos.to_array()
+		# Who a player is stays with the host.
+		p.erase("token")
 		list[id] = p
 	var built: Array = []
 	for b in buildings:

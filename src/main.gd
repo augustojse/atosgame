@@ -75,6 +75,8 @@ func _ready() -> void:
 	net.sim = sim
 	net.name = "Net"
 	add_child(net)
+	if DisplayServer.get_name() != "headless":
+		net.identity = NetSession.stored_identity()
 	if args.has("host"):
 		var err := net.host()
 		if err != OK:
