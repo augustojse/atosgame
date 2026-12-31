@@ -9,6 +9,8 @@ var _inventory := Label.new()
 var _prompt := Label.new()
 var _message := Label.new()
 var _help := Label.new()
+var _lesson := Label.new()
+var _pad := false
 var _message_time := 0.0
 
 
@@ -41,13 +43,8 @@ func _ready() -> void:
 	_place(_goal, Control.PRESET_TOP_LEFT, Vector2(20, 14), 18)
 	_place(_info, Control.PRESET_TOP_LEFT, Vector2(20, 44), 14)
 	_place(_inventory, Control.PRESET_TOP_RIGHT, Vector2(-250, 14), 15)
-	_place(_help, Control.PRESET_BOTTOM_RIGHT, Vector2(-330, -150), 12)
-	_help.text = "WASD move, mouse look, Shift sprint, Space jump\n" \
-		+ "E use / climb (hold), Q drink, F eat, C fill flask\n" \
-		+ "1 cutter, 2 flask, 3 plate, 4 fuel cell, 5 roast, 6 glider\n" \
-		+ "F1 campfire, F2 workbench, F3 smelter, F4 bed\n" \
-		+ "R repair, X remove, F5 save, V camera, M sound, H help\n" \
-		+ "Space (hold) glide. Ship: Space up, Ctrl down"
+	_place(_help, Control.PRESET_BOTTOM_RIGHT, Vector2(-390, -150), 12)
+	_help.text = Controls.help_text(false)
 	for label: Label in [_prompt, _message]:
 		_styled(label, 20)
 		label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -55,6 +52,13 @@ func _ready() -> void:
 		label.custom_minimum_size.x = 800
 		add_child(label)
 		label.position += Vector2(-400, -110 if label == _prompt else -170)
+	_styled(_lesson, 22)
+	_lesson.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_lesson.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lesson.custom_minimum_size.x = 800
+	_lesson.modulate = Color(1.0, 0.92, 0.65)
+	add_child(_lesson)
+	_lesson.position += Vector2(-400, 90)
 
 
 func _styled(label: Label, size: int) -> Label:
@@ -80,11 +84,22 @@ func show_message(text: String) -> void:
 	_message_time = 4.0
 
 
-func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float) -> void:
+func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad: bool = false,
+		lesson: String = "") -> void:
+	if pad != _pad:
+		_pad = pad
+		_help.text = Controls.help_text(pad)
+	_lesson.text = lesson
 	var p: Dictionary = sim.players[id]
 	for key in _bars:
 		_bars[key].value = p[key]
 	_goal.text = sim.objective(id)
+	if pad:
+		# The goals name keys. A gamepad makes and repairs through other buttons.
+		for key: String in ["(1)", "(3)", "(4)", "(F1)", "(F2)", "(F3)"]:
+			_goal.text = _goal.text.replace(key, "(Start menu)")
+		_goal.text = _goal.text.replace("(R)", "(Y)").replace("(E)", "(X)") \
+				.replace("hold E", "hold X")
 	var alt := sim.planet.altitude(p.pos)
 	var lines := "%s   %s   altitude %d m" % [sim.planet.config.name,
 			"night" if sim.is_night_at(p.pos) else "day", roundi(alt)]
@@ -93,7 +108,7 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float) -> v
 	if p.in_ship:
 		lines += "   speed %d m/s" % roundi(speed)
 	if sim.creature.warning_left > 0.0:
-		lines += "\nThe %s is going to shake. Hold E." % sim.creature_config.name
+		lines += "\nThe %s is going to shake. Hold %s." % [sim.creature_config.name, Controls.label("use", pad)]
 	_info.text = lines
 	var bag := ""
 	for item in p.inventory:

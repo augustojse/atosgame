@@ -71,7 +71,7 @@ Its order does not change. Start these items after it releases `src/`.
 - [x] **A6. Player model and animation:** walk, run, climb, glide. A CC0 astronaut by Quaternius with a helmet made in code. Proof: `tests/unit/model_test.gd` and `production/qa/evidence/model-*.png`. The feel needs a person.
 - [ ] **A7. Orrun feel:** foot placement, weight, sound, warnings, reactions to the player. **Person.**
 - [x] **A8. Sound and music,** first pass. Sounds are made in code (`src/view/sound/`). Proof: `tests/unit/sound_test.gd`. Not done: music for each biome, and a person has not listened yet.
-- [ ] **A9. Main menu, settings, gamepad, short teaching steps.**
+- [x] **A9. Main menu, settings, gamepad, short teaching steps.** Proof: `tests/unit/menu_test.gd` and `production/qa/evidence/menu-*.png`. A person must test a real gamepad.
 - [ ] **A10. Playtest the whole loop.** A person plays from crash to orbit and writes the problems. **Person.**
 
 ### Stage 2: play together
