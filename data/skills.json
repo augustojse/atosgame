@@ -2,7 +2,7 @@
   "xp_base": 100, "xp_power": 1.8, "level_cap": 30, "point_every": 2,
   "repeat_step": 0.1, "repeat_floor": 0.2, "repeat_window_s": 600,
   "place_m": 100,
-  "xp": {"harvest": 10, "place": 20, "climb_top": 40, "glide_50m": 5},
+  "xp": {"harvest": 10, "place": 20, "climb_top": 40, "glide_50m": 5, "landmark": 60},
   "disciplines": {"harvest": "Harvest", "wayfaring": "Wayfaring"},
   "talents": {
     "full_hands":   {"of": "harvest", "name": "Full hands", "text": "1 more item from each plant and rock", "needs": "", "key": "yield", "add": 1},

@@ -26,6 +26,7 @@ var building: Building
 var skills: Skills
 var hoppers: HopperSim
 var study: Study
+var regions: Regions
 ## Player id -> the clock time when they can comb a hopper again.
 var combed: Dictionary = {}
 ## The thorn burr on the Orrun. It takes two players: one cuts, one calms.
@@ -64,6 +65,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
 	study = Study.new(GameData.load_json("study"))
 	hoppers.set_camp(start_position())
+	regions = Regions.new(planet, GameData.load_json("regions"), start_position())
 	elder_dir = _find_elder()
 
 
@@ -120,7 +122,7 @@ func add_player(id: int) -> Dictionary:
 		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
-		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {},
+		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
 	}
 	return players[id]
 
@@ -259,6 +261,23 @@ func _see_place(id: int, p: Dictionary) -> void:
 	p.places[cell] = true
 	if not first:
 		_learn_by(id, p, "wayfaring", "place", "place:" + cell)
+
+
+## Say when a player enters a region or finds its landmark.
+func _see_region(id: int, p: Dictionary) -> void:
+	if p.in_ship:
+		return
+	var now := regions.at(p.pos, int(p.region))
+	if now != int(p.region):
+		p.region = now
+		event.emit(id, "You entered %s." % regions.data.regions[now].name)
+	var mark := regions.landmark_near(p.pos)
+	if mark >= 0 and not p.found.has(float(mark)):
+		# Numbers from a save file are floats.
+		p.found.append(float(mark))
+		var info: Dictionary = regions.data.regions[mark]
+		event.emit(id, "You found %s." % info.landmark)
+		_learn_by(id, p, "wayfaring", "landmark", "landmark:%d" % mark)
 
 
 ## A number of the rules as this player has it, after their talents.
@@ -819,6 +838,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 
 	p.cold = not _is_warm(p)
 	_see_place(id, p)
+	_see_region(id, p)
 	var cost := 0.0
 	if p.sprinting:
 		cost += skills.value(p, "sprint_cost", float(rules.sprint_cost_per_s))
@@ -945,9 +965,9 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "token", "number"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number"]:
 			if not p.has(key):
-				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {},
+				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
 						"token": "", "number": id if id <= 4 else 2}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:

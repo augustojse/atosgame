@@ -22,6 +22,7 @@ var net := NetSession.new()
 var planet_view := PlanetView.new()
 var creature_view := CreatureView.new()
 var hopper_view := HopperView.new()
+var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
 var _herd_told := false
 var ground_detail := GroundDetail.new()
@@ -131,6 +132,8 @@ func _ready() -> void:
 	soundscape.setup(sim, net, player, creature_view)
 	add_child(soundscape)
 	_setup_elder()
+	landmark_view.setup(sim, origin)
+	add_child(landmark_view)
 	_setup_loading()
 	_setup_menu()
 	var loaded := not args.has("new") and load_game()
@@ -229,6 +232,11 @@ func _point_to_herd() -> void:
 func _creature_rows() -> Array:
 	var p: Dictionary = sim.players[net.local_id()]
 	var rows: Array = []
+	var home: DVec3 = sim.regions.landmarks[0]
+	if not p.found.has(0.0):
+		rows.append("Landmark: %s stands %d m from here." % [
+				sim.regions.data.regions[0].landmark, int(home.distance_to(player.upos) / 10.0) * 10])
+	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
 	for species: String in sim.study.data.species:
 		var info: Dictionary = sim.study.data.species[species]
 		if not Study.seen(p, species):
@@ -812,6 +820,7 @@ func _standing(pos: DVec3) -> Transform3D:
 
 func _update_landmarks() -> void:
 	_elder.transform = _standing(sim.planet.surface_point(sim.elder_dir))
+	landmark_view.update(origin, player.upos)
 	_match_count(_packs, sim.packs.size(), _make_pack)
 	for i in _packs.size():
 		_packs[i].transform = _standing(sim.packs[i].pos)

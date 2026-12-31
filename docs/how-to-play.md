@@ -76,6 +76,12 @@ You get experience (XP) from the things that you do. Every 2 levels give 1 talen
 
 To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
 
+## Regions and landmarks
+
+Teyra has 8 regions. The top line of the screen shows the name of your region. Each region has one giant landmark.
+The first one, the Old Arch, stands about 500 m from your camp. When you reach a landmark, you get Wayfaring experience.
+The menu page "Creatures" shows how many landmarks you found.
+
 ## Study the creatures
 
 There are three creatures: the ridgehopper (the yellow steppe, 75 to 150 m from your camp), the skitter (fen, at night) and the Orrun.

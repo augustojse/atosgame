@@ -1,0 +1,13 @@
+{
+  "found_m": 45, "draw_m": 2500, "edge_m": 40, "home_landmark_m": 520,
+  "regions": [
+    {"name": "Lantern Reach", "landmark": "The Old Arch", "kind": "arch"},
+    {"name": "Glass Shelf", "landmark": "The Singing Crystals", "kind": "crystals"},
+    {"name": "Howling Spine", "landmark": "The Needle", "kind": "needle"},
+    {"name": "Mosswater", "landmark": "The Great Cap", "kind": "cap"},
+    {"name": "The Pale Crown", "landmark": "The Bone Ring", "kind": "ribs"},
+    {"name": "Emberstep", "landmark": "The Stone Tower", "kind": "stack"},
+    {"name": "Thornfield", "landmark": "The Thorn Gate", "kind": "horns"},
+    {"name": "Farlight", "landmark": "The Sleeping Beacon", "kind": "beacon"}
+  ]
+}
