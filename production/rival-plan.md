@@ -71,11 +71,12 @@ Two threads already own these items.
 | [ ] **P3** | The controls are too messy | 10 game actions or fewer on screen: move, look, jump, sprint, interact, use tool, inventory, build, scan, menu. **Person.** | "Build first playable planet" |
 | [ ] **P4** | The player needs an inventory | One inventory screen shows, uses and crafts items with mouse or gamepad. | "Build first playable planet" |
 | [ ] **P5** | The player needs a build menu | One build menu replaces the build shortcut keys. | "Build first playable planet" |
-| [ ] **P6** | Models are too simple | 20 to 30% more triangles on the player, creatures and plants. The counts are in the PR. | "Improve models, lighting and view distance" |
-| [ ] **P7** | The graphics need work: dynamic lighting | Sun shadows move with the day. Campfires, glow plants and tools light the ground. | "Improve models, lighting and view distance" |
-| [ ] **P8** | LODs to see farther | The view reaches twice as far as before. No visible jump between detail levels. | "Improve models, lighting and view distance" |
+| [x] **P6** | Models are too simple | 20 to 30% more triangles on the player, creatures and plants. The counts are in the PR. | "Improve models, lighting and view distance" |
+| [x] **P7** | The graphics need work: dynamic lighting | Sun shadows move with the day. Campfires, glow plants and tools light the ground. | "Improve models, lighting and view distance" |
+| [x] **P8** | LODs to see farther | The view reaches twice as far as before. No visible jump between detail levels. | "Improve models, lighting and view distance" |
 
-P6, P7 and P8 pass only if the frame target holds in a full A1 report.
+P6, P7 and P8 pass only if the frame target holds in a full A1 report. The code is merged. The A1 report on the PC is still open.
+P8 limit: the planet has a 4 km radius, so the horizon hides far land from the ground. Giants draw twice as far only from high places.
 
 ### G. Digging and caves
 

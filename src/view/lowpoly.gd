@@ -6,6 +6,16 @@ extends RefCounted
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
+## Far copies of a model set this to false, to keep their triangle count low.
+var fine := true
+
+## Round forms get this many times their written number of sides.
+const FINE_SIDES := 1.22
+
+
+## Forms with 3 or 4 sides are beams and crystals, so they keep their shape.
+func _sides(sides: int) -> int:
+	return roundi(sides * FINE_SIDES) if fine and sides >= 5 else sides
 
 
 ## Add a triangle that faces away from `inside`.
@@ -29,6 +39,7 @@ func tube(a: Vector3, b: Vector3, ra: float, rb: float, sides: int, color: Color
 	var u := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()
 	var v := axis.cross(u)
 	var mid := (a + b) * 0.5
+	sides = _sides(sides)
 	for i in sides:
 		var p := u * cos(TAU * i / sides) + v * sin(TAU * i / sides)
 		var q := u * cos(TAU * (i + 1) / sides) + v * sin(TAU * (i + 1) / sides)
@@ -40,6 +51,7 @@ func tube(a: Vector3, b: Vector3, ra: float, rb: float, sides: int, color: Color
 
 ## A squashed low-poly ball.
 func blob(center: Vector3, size: Vector3, color: Color, sides: int = 7, rings: int = 4) -> void:
+	sides = _sides(sides)
 	for j in rings:
 		var t0 := PI * j / rings - PI * 0.5
 		var t1 := PI * (j + 1) / rings - PI * 0.5

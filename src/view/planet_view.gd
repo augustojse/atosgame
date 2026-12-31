@@ -12,7 +12,18 @@ const TRUNK_LAYER := 2
 const REFRESH_M := 2.0
 const FORGET_FRAMES := 600
 const SMALL_RANGE_M := 120.0
+## Giants are built out to the horizon of the player, between these distances.
 const GIANT_RANGE_M := 1700.0
+const GIANT_MAX_RANGE_M := 3400.0
+## A giant tree or a hill this tall still shows above the horizon.
+const HORIZON_OBJECT_M := 150.0
+## Giant cells with a centre farther than this draw the simple copies.
+const GIANT_DETAIL_M := 450.0
+## The loading cover waits for giant cells up to this distance only.
+const FIRST_VIEW_M := 1200.0
+## Small things that light the ground around them.
+const GLOW_COLORS := {"glowsap": Color(0.40, 1.0, 0.75), "fiber": Color(1.0, 0.78, 0.40),
+	"ferrite": Color(1.0, 0.55, 0.30)}
 
 var planet: Planet
 var sim: GameSim
@@ -24,6 +35,7 @@ var _split: float
 var _terrain_material := ShaderMaterial.new()
 var _water_material := ShaderMaterial.new()
 var _meshes: Dictionary
+var _far_meshes: Dictionary
 var _chunks := {}
 var _centers := {}
 var _pending := {}
@@ -58,6 +70,7 @@ func setup(game: GameSim) -> void:
 	_terrain_material.shader = preload("res://src/view/shaders/terrain.gdshader")
 	_water_material.shader = preload("res://src/view/shaders/water.gdshader")
 	_meshes = FloraMeshes.build_all()
+	_far_meshes = FloraMeshes.build_far()
 	_cell_jobs = CellJobs.new(_prepare_cell)
 
 
@@ -79,6 +92,12 @@ func is_settled() -> bool:
 	# `_dirty` means new chunks arrived and the next, finer level is not queued yet.
 	return not _dirty and _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty() \
 			and _cell_jobs.is_empty() and _ready_cells.is_empty()
+
+
+## True when the near view is complete. Far giants can still arrive.
+func is_ready_to_show() -> bool:
+	return not _dirty and _pending.is_empty() and _queue.is_empty() \
+			and (_cell_queue.is_empty() or _cell_queue[0][0] > FIRST_VIEW_M)
 
 
 ## How many chunk builds are waiting or running.
@@ -280,13 +299,20 @@ func _rebuild_harvested() -> void:
 			_add_cell(cell, prepared)
 
 
+## How far giants can show for a player `height` metres above the sea.
+static func giant_range(radius: float, height: float) -> float:
+	var seen := sqrt(2.0 * radius * maxf(0.0, height)) + sqrt(2.0 * radius * HORIZON_OBJECT_M)
+	return clampf(seen + 200.0, GIANT_RANGE_M, GIANT_MAX_RANGE_M)
+
+
 func _want_cells(player_pos: DVec3) -> void:
 	var wanted := {}
 	# Plants are not drawn when far above the ground.
 	if planet.altitude(player_pos) < 700.0:
 		var giant := Scatter.level_for(planet, Scatter.GIANT_CELL_M)
 		var small := Scatter.level_for(planet, Scatter.SMALL_CELL_M)
-		for cell in Quadtree.nodes_near(planet, player_pos, giant, GIANT_RANGE_M):
+		for cell in Quadtree.nodes_near(planet, player_pos, giant,
+				giant_range(planet.radius, player_pos.length() - planet.radius)):
 			wanted[cell] = true
 		for cell in Quadtree.nodes_near(planet, player_pos, small, SMALL_RANGE_M):
 			wanted[cell] = false
@@ -387,22 +413,50 @@ func _add_cell(cell: Vector4i, prepared: Dictionary) -> void:
 		if giant:
 			trunks.append(plant[3])
 	for kind in by_kind:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _meshes[kind]
-		mm.instance_count = by_kind[kind].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, by_kind[kind][i])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
+		var node := _plant_node(_meshes[kind], by_kind[kind])
 		if not giant:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(node)
+		if giant and _far_meshes.has(kind):
+			node.visibility_range_end = GIANT_DETAIL_M
+			var far := _plant_node(_far_meshes[kind], by_kind[kind])
+			far.visibility_range_begin = GIANT_DETAIL_M
+			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(far)
 	_cells[cell] = {"node": holder, "center": center, "items": items, "giant": giant,
 		"trunk_list": trunks, "trunks": null, "gather": gather, "prepared": prepared}
 	if giant:
 		var away := center.distance_to(_scatter_at)
 		_set_trunks(_cells[cell], away < TRUNK_RANGE_M)
+
+
+func _plant_node(mesh: Mesh, places: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = places.size()
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	return node
+
+
+## Places of the nearest small things that glow, as [position, color].
+func glow_spots(pos: DVec3, reach: float, most: int) -> Array:
+	var found: Array = []
+	for c in _cells.values():
+		if c.giant or c.center.distance_to(pos) > reach + Scatter.SMALL_CELL_M:
+			continue
+		for g: Array in c.gather:
+			if not GLOW_COLORS.has(g[0].kind) or sim.is_harvested(g[0].id):
+				continue
+			var at := DVec3.new(g[1], g[2], g[3])
+			var away := at.distance_to(pos)
+			if away < reach:
+				found.append([away, at, GLOW_COLORS[g[0].kind]])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return found.slice(0, most).map(func(f: Array) -> Array: return [f[1], f[2]])
 
 
 ## The closest gatherable node within `reach`, or an empty Dictionary.

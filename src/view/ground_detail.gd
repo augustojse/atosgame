@@ -34,8 +34,8 @@ func setup(world: Planet) -> void:
 	_jobs = CellJobs.new(_prepare)
 	_level = Scatter.level_for(planet, CELL_M)
 	var blades := LowPoly.new()
-	for i in 7:
-		var a := TAU * i / 7.0 + i * 0.7
+	for i in 9:
+		var a := TAU * i / 9.0 + i * 0.7
 		var base := Vector3(cos(a), 0, sin(a)) * 0.14
 		var side := Vector3(-sin(a), 0, cos(a)) * 0.035
 		# The base is under the ground, so a tuft on a slope does not float.
