@@ -1,0 +1,4 @@
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src"])
+lib = env.SharedLibrary("bin/libbench" + env["suffix"] + env["SHLIBSUFFIX"], source=Glob("src/*.cpp"))
+Default(lib)
