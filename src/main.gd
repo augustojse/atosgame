@@ -24,6 +24,12 @@ var creature_view := CreatureView.new()
 var ground_detail := GroundDetail.new()
 var player := Player.new()
 var ship_view := ShipView.new()
+var building_view := BuildingView.new()
+## Build mode, and the piece, level and turn chosen in it.
+var build_mode := false
+var _piece := 0
+var _level := 0
+var _turn := 0
 var remote_players := RemotePlayers.new()
 var hud := Hud.new()
 var soundscape := Soundscape.new()
@@ -108,6 +114,8 @@ func _ready() -> void:
 	player.setup(sim, net, creature_view)
 	player.ground_cells = planet_view.ground_cells()
 	add_child(player)
+	building_view.building = sim.building
+	add_child(building_view)
 	remote_players.sim = sim
 	remote_players.ground_cells = planet_view.ground_cells()
 	add_child(remote_players)
@@ -398,6 +406,8 @@ func _process(dt: float) -> void:
 	FrameLog.time("grass ms", mark)
 	player.update_camera()
 	remote_players.update(dt, net.local_id(), origin)
+	building_view.update(origin)
+	_update_build_mode()
 	_update_ship()
 	_update_sky()
 	_update_buildings()
@@ -431,6 +441,8 @@ func _context(input: PlayerInput) -> void:
 	var use := Controls.label("use", pad)
 	var repair := Controls.label("repair", pad)
 	prompt = ""
+	if build_mode:
+		return
 	if player.mode == "ship":
 		if sim.planet.altitude(player.upos) <= float(sim.flight_config.exit_max_height_m):
 			prompt = "%s: leave the Lark" % use
@@ -471,11 +483,80 @@ func _context(input: PlayerInput) -> void:
 		player.leave_ship()
 
 
+func piece_kind() -> String:
+	var kinds: Array = sim.building.data.pieces.keys()
+	return kinds[posmod(_piece, kinds.size())]
+
+
+func _build_spot() -> Dictionary:
+	return sim.building.aim(piece_kind(), player.upos, player.heading, _level, _turn)
+
+
+## The preview and the words that go with it.
+func _update_build_mode() -> void:
+	if player.mode != "walk":
+		build_mode = false
+	hud.hide_help(build_mode)
+	if not build_mode:
+		building_view.hide_ghost()
+		return
+	var kind := piece_kind()
+	var info: Dictionary = sim.building.data.pieces[kind]
+	var spot := _build_spot()
+	var have: Dictionary = player.state().inventory
+	var cost: PackedStringArray = []
+	var rich := true
+	for item: String in info.cost:
+		cost.append("%s %d/%d" % [item.replace("_", " "), have.get(item, 0), info.cost[item]])
+		rich = rich and have.get(item, 0) >= info.cost[item]
+	var why := sim.building.problem(kind, spot)
+	building_view.show_ghost(kind, spot, why == "" and rich, origin)
+	var keys := "LB, RB: piece. X: place. D-pad left: remove. Y: turn. D-pad up: level. D-pad down: stop" if pad \
+			else "[ ]: piece. E: place. X: remove. R: turn. PgUp, PgDn: level. B: stop"
+	prompt = "%s (%s)%s\n%s" % [info.name, ", ".join(cost), "" if why == "" else " - " + why, keys]
+
+
+## The buttons of build mode. It takes over some keys of the other actions.
+func _build_keys() -> void:
+	if _just("piece_next") or (pad and _just("eat")):
+		_piece += 1
+	if _just("piece_back") or (pad and _just("drink")):
+		_piece -= 1
+	if _just("level_up"):
+		_level = mini(_level + 1, 3)
+	if _just("level_down"):
+		_level = maxi(_level - 1, -1)
+	# The gamepad has one button for the level, so it goes around.
+	if pad and _just("fill"):
+		_level = posmod(_level + 2, 5) - 1
+	if _just("repair"):
+		_turn += 1
+	if _just("use"):
+		net.request({"type": "place", "kind": piece_kind(), "spot": _build_spot()})
+	if _just("remove"):
+		net.request({"type": "unplace", "spot": _build_spot()})
+
+
 func _just(action: String) -> bool:
 	return input_override == null and Input.is_action_just_pressed(action)
 
 
 func _hotkeys() -> void:
+	if _just("build") and player.mode == "walk":
+		build_mode = not build_mode
+		_level = 0
+	if _just("save"):
+		save_game()
+		hud.show_message("Saved.")
+	if _just("camera"):
+		player.first_person = not player.first_person
+	if _just("help"):
+		hud.toggle_help()
+	if _just("sound"):
+		hud.show_message(soundscape.cycle_mode())
+	if build_mode:
+		_build_keys()
+		return
 	if _just("drink"):
 		net.request({"type": "drink"})
 	if _just("eat"):
@@ -493,17 +574,8 @@ func _hotkeys() -> void:
 	for i in BUILD_KEYS.size():
 		if _just("build_%d" % i):
 			net.request({"type": "build", "kind": BUILD_KEYS[i]})
-	if _just("save"):
-		save_game()
-		hud.show_message("Saved.")
 	if _just("remove"):
 		net.request({"type": "remove"})
-	if _just("sound"):
-		hud.show_message(soundscape.cycle_mode())
-	if _just("camera"):
-		player.first_person = not player.first_person
-	if _just("help"):
-		hud.toggle_help()
 
 
 ## Hold Backspace when stuck. The wait stops it from being a shortcut.

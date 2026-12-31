@@ -11,6 +11,8 @@ const FLOOR_PRESS := 0.5
 const SNAP_DOWN := 0.35
 
 var sim: GameSim
+## The body of the player. It stands along the up of the planet, not of the world.
+var _capsule := CollisionShape3D.new()
 var net: NetSession
 var creature_view: CreatureView
 var origin := DVec3.new()
@@ -53,9 +55,8 @@ func setup(game: GameSim, session: NetSession, orrun: CreatureView) -> void:
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.4
 	shape.height = HALF_HEIGHT * 2.0
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	add_child(col)
+	_capsule.shape = shape
+	add_child(_capsule)
 	floor_snap_length = 1.0
 	floor_max_angle = deg_to_rad(52.0)
 	_build_model()
@@ -77,6 +78,7 @@ func spawn(pos: DVec3, face: DVec3) -> void:
 	velocity = Vector3.ZERO
 	var up := up_vector()
 	var want := face.sub(upos).to_v3()
+	_align_capsule(up)
 	var flat := want - up * want.dot(up)
 	# Without a direction, for example at the target itself, face any way.
 	heading = flat.normalized() if flat.length() > 0.01 else upos.tangent().to_v3()
@@ -183,9 +185,14 @@ func _wish(input: PlayerInput) -> Vector3:
 	return (heading * input.move.y + right * input.move.x).limit_length(1.0)
 
 
+func _align_capsule(up: Vector3) -> void:
+	_capsule.basis = Basis(Quaternion(Vector3.UP, up))
+
+
 func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	var rules := sim.rules
 	var up := up_vector()
+	_align_capsule(up)
 	up_direction = up
 	var height := upos.length() - sim.planet.radius
 	var swimming := height < -1.2 and sim.planet.height(upos.normalized()) < -1.2
@@ -243,6 +250,10 @@ func _stand_on_terrain(follow: bool) -> void:
 	_on_ground = false
 	if above > (SNAP_DOWN if follow else 0.02):
 		return
+	# A floor or stairs of a base holds the player above the terrain. Do not
+	# pull them down into it.
+	if above > 0.02 and _on_built():
+		return
 	var normal: Vector3 = ground.normal
 	var steep := normal.angle_to(up) > floor_max_angle
 	if steep and above > 0.0:
@@ -257,6 +268,16 @@ func _stand_on_terrain(follow: bool) -> void:
 		velocity -= up * velocity.dot(up)
 		_on_ground = true
 	_sync_from_body()
+
+
+func _on_built() -> bool:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var body := hit.get_collider() as Node
+		if body != null and body.is_in_group("built") \
+				and hit.get_normal().angle_to(up_vector()) <= floor_max_angle + 0.01:
+			return true
+	return false
 
 
 func _sync_from_body() -> void:
