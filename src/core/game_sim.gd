@@ -27,6 +27,7 @@ var skills: Skills
 var hoppers: HopperSim
 var wildlife: Wildlife
 var weather: Weather
+var village: Village
 ## The id of this world in data/worlds.json.
 var world := Travel.HOME
 ## What a companion can search for.
@@ -75,6 +76,10 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	if world != Travel.HOME:
 		story_data.beacons = []
 	story = Story.new(planet, story_data, start_position())
+	var village_data := GameData.load_json("village").duplicate(true)
+	if world != Travel.HOME:
+		village_data.people = []
+	village = Village.new(planet, village_data, start_position())
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	creature = CreatureSim.new(planet, creature_cfg, near)
 	for i in int(creature_cfg.pods):
@@ -143,7 +148,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite",
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {},
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -428,6 +433,8 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _dismount(p)
 		"adopt":
 			return _adopt(id, p)
+		"talk":
+			return _talk(id, p, int(action.get("person", -1)))
 		"seek":
 			if int(p.companion) < 0 or not String(action.get("kind", "")) in SEEK_KINDS:
 				return false
@@ -672,7 +679,7 @@ func _is_warm(p: Dictionary) -> bool:
 		if (b.kind == "campfire" and b.pos.distance_to(p.pos) <= float(rules.campfire_warm_m)) \
 				or (b.kind == "tent" and b.pos.distance_to(p.pos) <= float(rules.tent_warm_m)):
 			return true
-	return false
+	return village.centre != null and village.centre.distance_to(p.pos) <= float(village.data.warm_m)
 
 
 ## The closest beacon that is farther than `beyond` metres, or null.
@@ -741,6 +748,32 @@ func can_comb(id: int) -> bool:
 	var p: Dictionary = players[id]
 	return Study.friend(p, "hopper") and float(combed.get(id, 0.0)) <= clock \
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
+
+
+## Give a person what they ask for, or hear what it is.
+func _talk(id: int, p: Dictionary, person: int) -> bool:
+	if person < 0 or person >= village.places.size() \
+			or p.pos.distance_to(village.places[person]) > float(village.data.talk_m):
+		return false
+	var who: Dictionary = village.data.people[person]
+	var task := village.task(p, person)
+	if task.is_empty():
+		event.emit(id, "%s: %s" % [who.name, who.done])
+		return true
+	for item: String in task.want:
+		if count(id, item) < int(task.want[item]):
+			event.emit(id, "%s: %s Bring me %s." % [who.name, task.say, Village.list(task.want)])
+			return true
+	for item: String in task.give:
+		if count(id, item) + int(task.give[item]) > stack(p):
+			event.emit(id, "%s: Your pack is too full for my gift." % who.name)
+			return true
+	_pay(p, task.want)
+	for item: String in task.give:
+		_give(p, item, int(task.give[item]))
+	p.quests[str(person)] = int(p.quests.get(str(person), 0)) + 1
+	event.emit(id, "%s gave you %s." % [who.name, Village.list(task.give)])
+	return true
 
 
 ## The repaired ship can leave from above the air.
@@ -1146,10 +1179,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite"}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]

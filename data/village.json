@@ -1,0 +1,20 @@
+{
+  "name": "Greenhold", "dist_m": 240, "turn": 2.1, "talk_m": 4, "warm_m": 14,
+  "people": [
+    {"name": "Mara", "job": "cook", "color": [0.85, 0.45, 0.35], "done": "Thank you. The pot is full.",
+      "tasks": [
+        {"say": "The pot is empty.", "want": {"bulbfruit": 4}, "give": {"roast_bulbfruit": 4}},
+        {"say": "The night is long. I need wood for the fire.", "want": {"reedwood": 8}, "give": {"roast_bulbfruit": 6}}
+      ]},
+    {"name": "Tovi", "job": "smith", "color": [0.35, 0.55, 0.80], "done": "Good work. My store is full.",
+      "tasks": [
+        {"say": "I can make plates if you bring me ore.", "want": {"ferrite": 6}, "give": {"ferrite_plate": 3}},
+        {"say": "The roof needs more wood.", "want": {"reedwood": 10, "fiber": 6}, "give": {"ferrite_plate": 4}}
+      ]},
+    {"name": "Ilo", "job": "keeper", "color": [0.55, 0.75, 0.40], "done": "The lamps burn. Walk safe.",
+      "tasks": [
+        {"say": "Our lamps are dim.", "want": {"glowsap": 6}, "give": {"fuel_cell": 2}},
+        {"say": "I want to mend the nets.", "want": {"fiber": 14}, "give": {"fuel_cell": 2}}
+      ]}
+  ]
+}

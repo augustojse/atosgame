@@ -136,6 +136,16 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 - Vesh is smaller and has lower gravity, red ground and a purple sea. It has its own animals.
 - Travel works only when you play alone. Co-op is only on Teyra.
 
+## The village (Greenhold)
+
+1. Press Esc, then "Tasks", to see where the village is.
+2. Walk to the orange light, about 240 m from the camp.
+3. Stand next to a person and press E. They say what they need.
+4. Bring it and press E again. You get their gift.
+
+- Mara gives cooked food. Tovi gives ferrite plates. Ilo gives fuel cells. The plates and cells repair the Lark.
+- Each person has 2 tasks. The village lamp keeps you warm.
+
 ## Water
 
 1. Swim into deep water.
