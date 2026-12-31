@@ -10,7 +10,7 @@ const DEFAULT_PATH := "user://save.dat"
 
 static func write(sim: GameSim, view: Dictionary, path: String = DEFAULT_PATH) -> Error:
 	var data := {"version": GENERATOR_VERSION, "seed": sim.planet.seed_value,
-		"state": sim.snapshot(), "view": view}
+		"state": sim.save_state(), "view": view}
 	# Write beside the old file first, so a crash cannot destroy the save.
 	var temp := path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
@@ -37,4 +37,4 @@ static func read(sim: GameSim, path: String = DEFAULT_PATH) -> Dictionary:
 
 
 static func apply(sim: GameSim, data: Dictionary) -> void:
-	sim.apply_snapshot(data.state, -1)
+	sim.load_state(data.state)

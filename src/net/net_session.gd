@@ -14,6 +14,8 @@ signal lost(reached: bool)
 
 var sim: GameSim
 var active := false
+## Names this computer to a host, so that it gets its things back.
+var identity := ""
 
 var _timer := 0.0
 var _full_timer := FULL_INTERVAL
@@ -39,6 +41,7 @@ func join(address: String, port: int = PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	multiplayer.server_disconnected.connect(_on_lost.bind(true))
 	multiplayer.connection_failed.connect(_on_lost.bind(false))
+	multiplayer.connected_to_server.connect(_on_connected)
 	active = true
 	return OK
 
@@ -54,6 +57,23 @@ func close() -> void:
 
 func _exit_tree() -> void:
 	close()
+
+
+## The random name of this computer. It is made once and kept.
+static func stored_identity(path: String = "user://identity.txt") -> String:
+	var saved := FileAccess.get_file_as_string(path).strip_edges()
+	if saved.length() == 32:
+		return saved
+	saved = Crypto.new().generate_random_bytes(16).hex_encode()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(saved)
+	return saved
+
+
+func _on_connected() -> void:
+	if identity != "":
+		_server_hello.rpc_id(1, identity)
 
 
 func _on_peer_connected(id: int) -> void:
@@ -111,6 +131,13 @@ func _process(dt: float) -> void:
 
 func _connected() -> bool:
 	return multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_hello(token: String) -> void:
+	if multiplayer.is_server() and token.length() <= 64:
+		sim.claim(multiplayer.get_remote_sender_id(), token)
+		_full_timer = FULL_INTERVAL
 
 
 @rpc("any_peer", "call_remote", "reliable")

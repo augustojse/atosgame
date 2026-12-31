@@ -57,10 +57,11 @@ No person tested the gamepad with real hardware yet.
 - The port is UDP 24565. Both computers must be on the same network, or the host must open the port.
 - You see the other players as astronauts with a number.
 - All players share the world. Only the host saves it.
+- The host's save keeps the place and inventory of each player who joined. They get them back when they join again.
 - If the host leaves, each other player goes back to their own game.
 - Command line: add `-- --host` or `-- --join=HOST_ADDRESS`. Add `-- --new` to start a new game.
 
-Not done yet: player names, chat, and saved inventories for players who join.
+Not done yet: player names and chat.
 
 ## Tests and screenshots
 - Tests: `godot --headless --path . --fixed-fps 60 -s res://tests/run_tests.gd`
