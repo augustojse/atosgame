@@ -1,11 +1,20 @@
 # Roadmap: from one planet to the galaxy
 
-Status: draft for Augusto to edit. All threads follow this file for the order of work.
+Status: current plan. All threads follow this file for the order of work.
 
 ## The goal
 
 A 3D open world survival RPG with multiplayer, building, giant plants and creatures, and space travel.
-The references are No Man's Sky (mechanics, world generation, building) and Avatar: Frontiers of Pandora (plants and creatures).
+The references are No Man's Sky (mechanics, world generation, building) and Avatar: Frontiers of Pandora (plants and creatures), and the worlds of A Song of Ice and Fire (flora and fauna lore).
+
+The art style is stylized low poly with rich lighting. The camera is third person by default, with a first person option.
+The game must run on Linux and Windows. The game will be sold at a later date.
+
+## How we work now
+
+- Keep the game small. Put playability, speed of development and frame rate first.
+- Spend no extra money. Use free resources and free AI tools.
+- Use only assets, tools and code with licences that permit sale.
 
 ## What is realistic
 
@@ -22,10 +31,10 @@ A stage starts only when the stage before it passes every proof.
 
 | Stage | Content | Proof before the next stage |
 |---|---|---|
-| **1. One planet** | Exploration, survival, one giant creature, a flight to space. One player. | A player completes the loop from landing to space without help. The game holds 60 FPS on the target PC. One seed always gives the same planet. The player wants to play again. |
-| **2. Play together** | Co-op designed for up to 8 players and tested with 2 to 4, building, save and load, the first RPG skills. | Players on two PCs see the same world and creature for 30 minutes without errors. A building stays after a restart. A new skill changes how the player plays. |
-| **3. One star system** | Several planets and moons, more biomes, megaflora and megafauna, a full skill system. | A player can see a clear difference between planets. Travel between planets works with other players. The frame rate and load times stay in budget. |
-| **4. The galaxy** | Travel between stars, generated star systems, long-term progression. | A new star system loads from its seed. Saves keep only the changes of the player, and their size stays small. |
+| **1. One planet** | Exploration, survival, one giant creature, a flight to space. One player. Third person camera. | A player completes the loop from landing to space without help. The game holds 60 FPS on the target PC. One seed always gives the same planet. The player wants to play again. |
+| **2. Play together** | Co-op for up to 4 players, building, save and load, the first RPG skills. | Players on two to four PCs see the same world and creature for 30 minutes without errors. A building stays after a restart. A new skill changes how the player plays. |
+| **3. One star system** | Several large planets and moons with different land shapes and regions, more biomes, megaflora and megafauna, a full skill system. | A player can see a clear difference between planets. Travel between planets works with other players. The frame rate and load times stay in budget. |
+| **4. The galaxy** | Travel between stars, generated star systems, long-term progression. More than 4 players only if the frame rate stays in budget. | A new star system loads from its seed. Saves keep only the changes of the player, and their size stays small. |
 
 ## Rules for Stage 1 that protect later stages
 
@@ -35,7 +44,7 @@ A stage starts only when the stage before it passes every proof.
 4. Plan for large distances from the start. Normal position numbers lose accuracy far from the origin.
 5. Keep creature, item and skill values in data files.
 
-Note: The engine choice belongs to the "Build first playable planet" work. The choice must satisfy rules 1 to 4.
+Note: The "Build first playable planet" work owns the engine choice and its comparison with the No Man's Sky engine. The choice must satisfy rules 1 to 4.
 
 ## Main risks
 
@@ -48,8 +57,10 @@ Note: The engine choice belongs to the "Build first playable planet" work. The c
 | Agents report success without a real test | Errors collect unseen | Run the game and keep a screenshot for each visible change |
 | Ideas copy the reference games too closely | Legal and identity problems | Use the references for ideas only. Make our own names, creatures and art. |
 
-## Decisions that stay open
+## Decisions
 
-- Is the game a personal project or a product for sale? The answer changes the budget for art, servers and licences.
-- What are the specifications of the target PC?
-- How many players must one world support after Stage 2?
+| Question | Answer |
+|---|---|
+| Personal project or product? | A product for sale at a later date |
+| How many players in one world? | 4 at most. More only after a No Man's Sky style multiplayer works without performance problems. |
+| What are the specifications of the target PC? | Open. Measure them before the first frame rate test. |
