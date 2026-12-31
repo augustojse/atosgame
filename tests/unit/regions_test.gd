@@ -45,3 +45,23 @@ func test_no_giant_plant_stands_at_a_landmark() -> void:
 				var d: float = item.dir.distance_to(mark.normalized()) * sim.planet.radius
 				near += 1 if d < Planet.CLEARING_M else 0
 		check_eq(near, 0, "giants at %s" % mark)
+
+
+func test_region_colors_blend_without_a_hard_line() -> void:
+	var sim := GameSim.create()
+	var planet := sim.planet
+	var home: DVec3 = sim.regions.centres[0]
+	check_eq(planet.region_weights(home)[0], 1.0, "one region at its centre")
+	var other: DVec3 = sim.regions.centres[1]
+	var last := planet.region_weights(home)[0]
+	var jump := 0.0
+	for i in 1001:
+		var dir := home.scaled(1.0 - i / 1000.0).add(other.scaled(i / 1000.0)).normalized()
+		var weights := planet.region_weights(dir)
+		var total := 0.0
+		for w in weights:
+			total += w
+		check(absf(total - 1.0) < 0.001, "weights add up to 1")
+		jump = maxf(jump, absf(weights[0] - last))
+		last = weights[0]
+	check(jump < 0.1, "largest step %.3f" % jump)
