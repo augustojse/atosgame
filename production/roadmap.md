@@ -1,0 +1,55 @@
+# Roadmap: from one planet to the galaxy
+
+Status: draft for Augusto to edit. All threads follow this file for the order of work.
+
+## The goal
+
+A 3D open world survival RPG with multiplayer, building, giant plants and creatures, and space travel.
+The references are No Man's Sky (mechanics, world generation, building) and Avatar: Frontiers of Pandora (plants and creatures).
+
+## What is realistic
+
+- The full vision is very large. No Man's Sky started with [a small team](https://www.gamesradar.com/uk/games/survival/light-no-fire-only-has-between-12-and-20-devs-says-lead-but-thats-ok-because-a-similar-number-worked-on-no-mans-sky-at-launch/), then got many years of updates.
+- AI agents can write much of the code, the tools and the procedural generation.
+- AI agents cannot judge if the game is fun. A person must play each stage.
+- Models and animations of high quality are the hardest part to get. One consistent low poly style is a better target than "the best models".
+- There is no release date in this file. We do not know the speed of the work until Stage 1 is complete.
+
+## Stages
+
+A stage starts only when the stage before it passes every proof.
+"Target PC" means a mid-range gaming PC at 1080p. This target is a proposal.
+
+| Stage | Content | Proof before the next stage |
+|---|---|---|
+| **1. One planet** | Exploration, survival, one giant creature, a flight to space. One player. | A player completes the loop from landing to space without help. The game holds 60 FPS on the target PC. One seed always gives the same planet. The player wants to play again. |
+| **2. Play together** | Co-op for 2 to 4 players, building, save and load, the first RPG skills. | Players on two PCs see the same world and creature for 30 minutes without errors. A building stays after a restart. A new skill changes how the player plays. |
+| **3. One star system** | Several planets and moons, more biomes, megaflora and megafauna, a full skill system. | A player can see a clear difference between planets. Travel between planets works with other players. The frame rate and load times stay in budget. |
+| **4. The galaxy** | Travel between stars, generated star systems, long-term progression. | A new star system loads from its seed. Saves keep only the changes of the player, and their size stays small. |
+
+## Rules for Stage 1 that protect later stages
+
+1. Generate the world from a seed.
+2. Keep the game logic separate from the drawing of the game.
+3. Send every player action through one path, so that a server can control it later.
+4. Plan for large distances from the start. Normal position numbers lose accuracy far from the origin.
+5. Keep creature, item and skill values in data files.
+
+Note: The engine choice belongs to the "Build first playable planet" work. The choice must satisfy rules 1 to 4.
+
+## Main risks
+
+| Risk | Effect | Response |
+|---|---|---|
+| The scope grows before Stage 1 works | No stage is ever complete | Put new ideas in a later stage |
+| Multiplayer is added late | Large parts must be written again | Follow rules 2 and 3. Test two players early in Stage 2. |
+| Art and animation quality is low or mixed | The world does not feel alive | Choose one style. Test one giant creature first. Record the licence of each asset. |
+| Poor frame rate on a large world | The game does not feel good | Set budgets in Stage 1 and measure them after each large change |
+| Agents report success without a real test | Errors collect unseen | Run the game and keep a screenshot for each visible change |
+| Ideas copy the reference games too closely | Legal and identity problems | Use the references for ideas only. Make our own names, creatures and art. |
+
+## Decisions that stay open
+
+- Is the game a personal project or a product for sale? The answer changes the budget for art, servers and licences.
+- What are the specifications of the target PC?
+- How many players must one world support after Stage 2?
