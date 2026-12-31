@@ -86,6 +86,11 @@ Play for more than 5 minutes. The numbers are in `data/weather.json`.
 Fly to Vesh and walk for a few minutes.
 - Does Vesh feel like a different world? What must be more different?
 
+## The village (when you have time)
+
+Do one task in Greenhold. The words are in `data/village.json`.
+- Do the people feel alive? What must they do or say?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.

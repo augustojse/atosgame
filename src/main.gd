@@ -27,6 +27,7 @@ var fish_view := FishView.new()
 var hopper_view := HopperView.new()
 var wild_view := WildView.new()
 var rain_view := RainView.new()
+var village_view := VillageView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -139,6 +140,8 @@ func _ready() -> void:
 	wild_view.sim = sim
 	add_child(wild_view)
 	add_child(rain_view)
+	village_view.setup(sim.village, origin)
+	add_child(village_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -414,6 +417,15 @@ func _task_rows() -> Array:
 	var p: Dictionary = sim.players[id]
 	var rows: Array = ["Now: %s" % sim.objective(id), ""]
 	var next := sim.story.next_unread(p)
+	if sim.village.centre != null:
+		rows.append("The village %s: an orange light, %s." % [
+				sim.village.data.name, place_from_here(sim.village.centre)])
+		for i in sim.village.places.size():
+			var who: Dictionary = sim.village.data.people[i]
+			var task := sim.village.task(p, i)
+			rows.append("   %s, the %s: %s" % [who.name, who.job,
+					"nothing more" if task.is_empty() else "wants " + Village.list(task.want)])
+		rows.append("")
 	rows.append("The survey beacons: %d of %d read." % [p.logs.size(), sim.story.places.size()])
 	if next >= 0:
 		rows.append("   Next: a gold light, %s." % place_from_here(sim.story.places[next]))
@@ -743,6 +755,7 @@ func _physics_process(dt: float) -> void:
 	fish_view.update(origin, player.upos, sim.clock)
 	hopper_view.update(dt, origin)
 	wild_view.update(dt, origin)
+	village_view.update(origin)
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
 
@@ -851,12 +864,16 @@ func _context(input: PlayerInput) -> void:
 		var push_range := float(sim.skitters.config.push_range_m) \
 				* (2.0 if sim.study.watched(p, "skitter") else 1.0)
 		var survey := sim.story.near(player.upos)
+		var person := sim.village.near(player.upos)
 		if survey >= 0 and not p.mounted:
 			prompt = "%s: read the survey beacon" % use
 			action = {"type": "read", "beacon": survey}
 		elif p.mounted:
 			prompt = "%s: get off" % use
 			action = {"type": "dismount"}
+		elif person >= 0:
+			prompt = "%s: talk to %s" % [use, sim.village.data.people[person].name]
+			action = {"type": "talk", "person": person}
 		elif creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
 			prompt = "Hold %s: climb the %s" % [use, sim.creature_config.name]
 		elif sim.pack_near(player.upos) >= 0:

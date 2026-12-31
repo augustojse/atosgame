@@ -105,7 +105,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [x] **U6. Weather** (Origins): storms and seasons that change play. Done 2026-12-31: `tests/unit/weather_test.gd`, `production/qa/evidence/weather-storm.png` and `weather-rain.png`. No thunder sound and no snow. Person check: how often and how it looks.
 - [ ] **U7. Second world, then third and fourth** (NEXT, Worlds), each with one giant. Was C4. _Taken by the thread "Build first playable planet", 2026-12-31. Scheduled runs: do not start it._ Part 1 done: Vesh, the second world (`tests/unit/travel_test.gd`, `production/qa/evidence/vesh-ground.png`). Open: its own giant, third and fourth world.
 - [ ] **U8. Travel between worlds and ship upgrades** (NEXT, Living Ship). Was C6. Part 1 done: solo travel between Teyra and Vesh. Open: ship upgrades, co-op travel.
-- [ ] **U9. Village** (Frontiers): one small settlement with people who give tasks.
+- [x] **U9. Village** (Frontiers): one small settlement with people who give tasks. Done 2026-12-31: `tests/unit/village_test.gd`, `production/qa/evidence/village.png`. The people stand still. Person check: the words and the gifts.
 - [ ] **U10. Danger** (Desolation, Sentinel): a derelict ship to search, and one guard enemy with a simple fight.
 - [ ] **U11. Fishing and cooking** (Aquarius).
 - [ ] **U12. Fossils and relics** (Relics): dig them up. Needs G3.
