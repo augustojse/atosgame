@@ -85,7 +85,7 @@ Its order does not change. Start these items after it releases `src/`.
 
 ### Stage 3: one star system
 
-- [ ] **C1.** Test caves and overhangs: [Voxel Tools](https://github.com/Zylann/godot_voxel) against the height field. Decide before new worlds.
+- [x] **C1.** Caves and overhangs: keep the height field, add cave meshes where needed. See `docs/architecture/adr-0002-caves-and-overhangs.md`.
 - [ ] **C2.** World generator with the axes in `design/gdd/world-generation.md`, regions and landmarks.
 - [ ] **C3.** A creature generator: body plans, sizes, colors and behaviours from data.
 - [ ] **C4.** Second world, then third and fourth, each with one giant.
