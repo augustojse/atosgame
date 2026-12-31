@@ -29,6 +29,7 @@ We write the mesher in C++ (GDExtension).
 | Caves | 3D noise from the seed, only inside cave areas. A 2D cave map marks the areas. |
 | Edits | A list of operations: centre, radius, add or remove. |
 | Distance | Voxel columns draw within 256 m. Farther away, the plain height field draws. |
+| Shading | Voxel columns use the terrain shader and keep the cloud shadow lines of `terrain.gdshader`. |
 
 ## Rules
 
