@@ -22,6 +22,32 @@ A seed creates a galaxy, its stars, planets and terrain. The same seed always gi
 6. **Scatter:** rocks and plants from biome tables.
 7. **Player changes:** the only data that a save stores.
 
+### World variety
+
+Each planet combines one value from each row. The combination must change how the player moves.
+
+| Axis | Values |
+|---|---|
+| Size class | moon (4 km radius), world (16 km), mega world (64 km or more) |
+| Topology | shield plains, canyon webs, island chains, mountain spines, sinkhole caves, floating stone, ice shelves |
+| Life scale | meadow, giant forest, mega flora (kilometer plants), herd world, colossus world |
+| Sky and time | long day, permanent dusk (no spin), ringed sky, storm season, long dark winter |
+| Water | dry, rivers and lakes, ocean, ice |
+
+- Most worlds in the game lean large: giant plants, giant animals, long horizons.
+- One planet has 4 to 8 **regions**. A region has its own landform, species set, palette and one landmark.
+- Two planets in one system must differ in at least 3 axes.
+- Size classes above the moon are targets. The engine work must prove them before the design depends on them.
+
+Example worlds (original):
+
+| World | Mix | What the player remembers |
+|---|---|---|
+| Teyra (Stage 1) | moon, hills and ridges, giant forest | the first Orrun |
+| Vhal | mega world, mountain spines, long dark winter | frozen passes and beasts that migrate before the cold |
+| Sunmere | world, island chains, kilometer plants | walking the roots from island to island |
+| Ossary | world, floating stone, permanent dusk | gliding between hanging cliffs with glowing life below |
+
 ### Quality rules
 
 - A landmark is visible from most points: aim for one every 500-800 m.

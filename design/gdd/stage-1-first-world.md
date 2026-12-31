@@ -37,12 +37,20 @@ The high point is the moment the player stands on the back of the Orrun and sees
 | Lantern Fen | 20% | Shallow water, glowing ferns at night | glowsap, water | Skitters at night |
 | Highlands | 15% | Cliffs, floating seed clouds | ferrite, stone | Falls, cold |
 
+### Topology
+
+Each biome has its own landform, so the player knows the place by its shape:
+tall trunks on rolling hills (Bell Forest), flat plains with ridges (Glass Steppe),
+a wide shallow basin (Lantern Fen), and cliffs with one deep canyon (Highlands).
+
 ### Handmade points inside the procedural planet
 
 1. Crash site, at the edge of the Bell Forest, 150 m from fresh water.
 2. The Orrun walking route: a 3 km loop through forest, steppe and one lake.
 3. A lookout ridge 400 m from the crash site. The player sees the Orrun from it.
 4. Three old survey beacons. Each beacon reveals one biome on the map.
+5. The Elder Belltree, one tree about 250 m tall. The player sees it from most of the forest.
+   It is a landmark only. Add it after the other items work.
 
 ### Player movement
 

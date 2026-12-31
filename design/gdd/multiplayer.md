@@ -1,10 +1,11 @@
 # Co-op multiplayer (Stage 2)
 
-Status: Draft by Claude, not reviewed. Player count and hosting are defaults that Claude picked.
+Status: Draft by Claude, not reviewed. Augusto set the limit of 4 players. Hosting by one player is Claude's pick.
 
 ## Overview
 
-2 to 8 players, one player hosts. Stage 2 tests with 2 to 4.
+2 to 4 players, one player hosts. A later goal is large shared worlds in the style of No Man's Sky.
+That goal needs a performance proof first and is not part of any stage yet.
 
 ## Player Fantasy
 

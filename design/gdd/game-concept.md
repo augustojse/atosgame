@@ -1,6 +1,6 @@
 # Atos: game concept
 
-Status: Draft by Claude, not reviewed. "Atos" is the repository name and a working title.
+Status: Draft by Claude. Updated with Augusto's answers of 2026-12-31. Augusto has not reviewed the details. "Atos" is the repository name and a working title.
 Stage order follows `production/roadmap.md`.
 
 ## Pitch
@@ -43,9 +43,19 @@ The giants carry parts of the old gardens. Survey beacons give pieces of the his
 
 ## Look
 
-Stylized low poly with flat or soft-shaded faces, strong silhouettes, rich light, fog and night glow.
-Third person by default, with a first-person toggle.
+Stylized low poly with rich lighting, strong silhouettes, fog and night glow.
+Third person by default, with a first-person option.
 
-## Defaults that need Augusto's answer (Claude picked these)
+## Augusto's decisions (2026-12-31)
 
-2-8 player co-op with a player host; Godot 4 unless research finds a better engine; only assets with licenses that permit sale.
+- Co-op for up to 4 players. More players wait until shared worlds can run without performance problems.
+- A Linux and Windows engine with wide support. The game must scale to very large worlds and stay fast.
+- Varied worlds, regions and topology, with a bias for giant worlds, plants and animals.
+- The game will be sold later. For now, keep it small: playability and fast development first.
+- No extra spending. Use free tools and free assets with licenses that permit sale.
+
+## Where a budget would help the design most (Claude's view, not tested)
+
+1. Creature and character models and animation.
+2. Music and creature sound.
+3. Human playtesting.
