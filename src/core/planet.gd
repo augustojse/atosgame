@@ -21,9 +21,11 @@ var seed_value: int
 var clearings: Array[DVec3] = []
 const CLEARING_M := 75.0
 ## The look of each region, set once by Regions before any chunk is built:
-## {"centre": Vector3, "tone": Color, "amount": float}.
+## {"centre": Vector3, "tone": Color, "amount": float, "land": String}.
 var region_looks: Array[Dictionary] = []
 var region_blend_m := 250.0
+## Squared chord from a centre inside which no other region can reach.
+var _region_safe := 0.0
 
 var _continent := FastNoiseLite.new()
 var _mountain := FastNoiseLite.new()
@@ -90,25 +92,42 @@ func region_weights(dir: DVec3) -> PackedFloat32Array:
 	return out
 
 
-## The ground color of a place with the tone of its region.
-func _toned(dir: DVec3, base: Color) -> Color:
-	if region_looks.is_empty():
-		return base
-	# Most places have one region. Find that fast: the terrain asks for every point.
+## Call after `region_looks` is filled.
+func seal_regions() -> void:
+	var spacing := INF
+	for i in region_looks.size():
+		for j in i:
+			spacing = minf(spacing, (region_looks[i].centre as Vector3).distance_to(region_looks[j].centre))
+	_region_safe = pow(maxf(0.0, (spacing - region_blend_m / radius) * 0.5), 2.0)
+
+
+## The one region of a place, or -1 where regions blend. Most places have one,
+## and the terrain asks for every point, so this is the fast path.
+func _only_region(dir: DVec3) -> int:
 	var at := dir.to_v3()
 	var best := 0
 	var nearest := INF
 	var second := INF
 	for i in region_looks.size():
 		var d := at.distance_squared_to(region_looks[i].centre)
+		if d < _region_safe:
+			return i
 		if d < nearest:
 			second = nearest
 			nearest = d
 			best = i
 		elif d < second:
 			second = d
-	if (sqrt(second) - sqrt(nearest)) * radius >= region_blend_m:
-		var look := region_looks[best]
+	return best if (sqrt(second) - sqrt(nearest)) * radius >= region_blend_m else -1
+
+
+## The ground color of a place with the tone of its region.
+func _toned(dir: DVec3, base: Color) -> Color:
+	if region_looks.is_empty():
+		return base
+	var one := _only_region(dir)
+	if one >= 0:
+		var look := region_looks[one]
 		return base if look.amount == 0.0 else base.lerp(look.tone, look.amount)
 	var weights := region_weights(dir)
 	var keep := 1.0
@@ -120,6 +139,52 @@ func _toned(dir: DVec3, base: Color) -> Color:
 	return Color(base.r * keep + added.r, base.g * keep + added.g, base.b * keep + added.b)
 
 
+## The height of a place with the landforms of its regions.
+func _regional(dir: DVec3, h: float) -> float:
+	var one := _only_region(dir)
+	if one >= 0:
+		var look := region_looks[one]
+		var kind: String = look.land
+		# Spines and pillars also rise from shallow sea. Other shapes keep the coast.
+		var from_sea := kind == "spines" or kind == "pillars"
+		var land := smoothstep(-25.0, -10.0, h) if from_sea else smoothstep(0.5, 8.0, h)
+		# The ground at the landmark does not change.
+		land *= smoothstep(90.0, 220.0, dir.to_v3().distance_to(look.centre) * radius)
+		return h if kind == "" or land <= 0.0 else lerpf(h, _landform(kind, dir, h), land)
+	var weights := region_weights(dir)
+	var out := 0.0
+	for i in weights.size():
+		if weights[i] > 0.0:
+			out += weights[i] * _landform(region_looks[i].land, dir, h)
+	return lerpf(h, out, smoothstep(0.5, 8.0, h))
+
+
+func _landform(kind: String, dir: DVec3, h: float) -> float:
+	if kind == "":
+		return h
+	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
+	match kind:
+		"flats":
+			# A wide, low shelf.
+			return 7.0 + (h - 7.0) * 0.2
+		"spines":
+			return h + pow(1.0 - absf(_ridge.get_noise_3dv(p * 0.6)), 5.0) * 55.0
+		"isles":
+			# Water covers the low parts.
+			return h - (1.0 - smoothstep(-0.2, 0.15, _hill.get_noise_3dv(p * 0.7))) * minf(h + 6.0, 30.0)
+		"pits":
+			return maxf(2.0, h - smoothstep(0.1, 0.35, _hill.get_noise_3dv(p * 1.4)) * 30.0)
+		"terraces":
+			var level := floorf(h / 12.0)
+			return (level + smoothstep(0.65, 0.95, h / 12.0 - level)) * 12.0
+		"pillars":
+			return h + smoothstep(0.55, 0.68, _ridge.get_noise_3dv(p * 1.6)) * 36.0
+		"dunes":
+			var wave := sin(p.dot(Vector3(0.62, 0.31, 0.72)) / 14.0 + _hill.get_noise_3dv(p) * 5.0)
+			return h + pow(absf(wave), 0.6) * 7.0
+	return h
+
+
 func in_clearing(dir: DVec3) -> bool:
 	for at in clearings:
 		if dir.distance_to(at) * radius < CLEARING_M:
@@ -129,6 +194,8 @@ func in_clearing(dir: DVec3) -> bool:
 
 func height(dir: DVec3) -> float:
 	var h := _shape(dir, base_height(dir))
+	if not region_looks.is_empty():
+		h = _regional(dir, h)
 	var cut := canyon_depth_factor(dir)
 	if cut > 0.0:
 		# The floor stays above sea level.

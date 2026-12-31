@@ -2,12 +2,12 @@
   "found_m": 45, "draw_m": 2500, "edge_m": 40, "blend_m": 250, "home_landmark_m": 520,
   "regions": [
     {"name": "Lantern Reach", "landmark": "The Old Arch", "kind": "arch"},
-    {"name": "Glass Shelf", "landmark": "The Singing Crystals", "kind": "crystals", "tone": [0.62, 0.8, 0.95], "amount": 0.6},
-    {"name": "Howling Spine", "landmark": "The Needle", "kind": "needle", "tone": [0.3, 0.3, 0.4], "amount": 0.55},
-    {"name": "Mosswater", "landmark": "The Great Cap", "kind": "cap", "tone": [0.14, 0.46, 0.18], "amount": 0.6},
-    {"name": "The Pale Crown", "landmark": "The Bone Ring", "kind": "ribs", "tone": [0.86, 0.82, 0.74], "amount": 0.65},
-    {"name": "Emberstep", "landmark": "The Stone Tower", "kind": "stack", "tone": [0.72, 0.3, 0.18], "amount": 0.6},
-    {"name": "Thornfield", "landmark": "The Thorn Gate", "kind": "horns", "tone": [0.52, 0.2, 0.4], "amount": 0.55},
-    {"name": "Farlight", "landmark": "The Sleeping Beacon", "kind": "beacon", "tone": [0.9, 0.66, 0.26], "amount": 0.5}
+    {"name": "Glass Shelf", "land": "flats", "landmark": "The Singing Crystals", "kind": "crystals", "tone": [0.62, 0.8, 0.95], "amount": 0.6},
+    {"name": "Howling Spine", "land": "spines", "landmark": "The Needle", "kind": "needle", "tone": [0.3, 0.3, 0.4], "amount": 0.55},
+    {"name": "Mosswater", "land": "isles", "landmark": "The Great Cap", "kind": "cap", "tone": [0.14, 0.46, 0.18], "amount": 0.6},
+    {"name": "The Pale Crown", "land": "pits", "landmark": "The Bone Ring", "kind": "ribs", "tone": [0.86, 0.82, 0.74], "amount": 0.65},
+    {"name": "Emberstep", "land": "terraces", "landmark": "The Stone Tower", "kind": "stack", "tone": [0.72, 0.3, 0.18], "amount": 0.6},
+    {"name": "Thornfield", "land": "pillars", "landmark": "The Thorn Gate", "kind": "horns", "tone": [0.52, 0.2, 0.4], "amount": 0.55},
+    {"name": "Farlight", "land": "dunes", "landmark": "The Sleeping Beacon", "kind": "beacon", "tone": [0.9, 0.66, 0.26], "amount": 0.5}
   ]
 }

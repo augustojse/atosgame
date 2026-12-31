@@ -57,6 +57,8 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	spawn_dir = planet.find_spawn()
 	clock = float(planet.config.day_length_s) * float(planet.config.day_fraction) * 0.25
 	ship_pos = planet.surface_point(spawn_dir)
+	# Before anything that asks for a height: the regions shape the land.
+	regions = Regions.new(planet, GameData.load_json("regions"), start_position())
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	creature = CreatureSim.new(planet, creature_cfg, near)
 	for i in int(creature_cfg.pods):
@@ -65,7 +67,6 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
 	study = Study.new(GameData.load_json("study"))
 	hoppers.set_camp(start_position())
-	regions = Regions.new(planet, GameData.load_json("regions"), start_position())
 	elder_dir = _find_elder()
 
 
