@@ -3,13 +3,20 @@ extends Node3D
 ## Draws the bases and makes them solid. Each base is one mesh and one body, so
 ## that hundreds of pieces cost little. Also draws the preview in build mode.
 
+## Cells along a side of one mesh and body. A change builds only its own part.
+const PART := 4
+
 var building: Building
 var _bases: Array[Node3D] = []
+## For each base: {part: {"hash": int, "node": Node3D}}
+var _parts: Array[Dictionary] = []
 var _built := -1
 var _ghost := MeshInstance3D.new()
 var _ghost_kind := ""
 var _ghost_material := StandardMaterial3D.new()
 var _material: ShaderMaterial
+## One collision shape for each box size.
+var _shapes := {}
 
 
 func _ready() -> void:
@@ -50,28 +57,25 @@ func _add_piece(m: LowPoly, kind: String, key: Vector4i, rot: int) -> void:
 			m.tri(corners[face[0]], corners[face[2]], corners[face[3]], color, at.origin)
 
 
-func _make_base(base: Dictionary) -> Node3D:
+## The mesh and the solid body of some pieces of a base.
+func _make_part(pieces: Dictionary) -> Node3D:
 	var node := Node3D.new()
 	var body := StaticBody3D.new()
 	body.add_to_group("built")
 	var m := LowPoly.new()
-	var shapes := {}
-	var lights := 0
-	for key: Vector4i in base.pieces:
-		var piece: Array = base.pieces[key]
+	for key: Vector4i in pieces:
+		var piece: Array = pieces[key]
 		_add_piece(m, piece[0], key, piece[1])
 		for box: Array in _boxes(piece[0], key, piece[1]):
-			if not shapes.has(box[1]):
+			if not _shapes.has(box[1]):
 				var shape := BoxShape3D.new()
 				shape.size = box[1]
-				shapes[box[1]] = shape
+				_shapes[box[1]] = shape
 			var collision := CollisionShape3D.new()
-			collision.shape = shapes[box[1]]
+			collision.shape = _shapes[box[1]]
 			collision.transform = box[0]
 			body.add_child(collision)
-		# A few lamps light the ground. More would slow the game.
-		if building.data.pieces[piece[0]].get("light", false) and lights < 6:
-			lights += 1
+		if building.data.pieces[piece[0]].get("light", false):
 			var light := OmniLight3D.new()
 			light.light_color = Color(0.5, 0.95, 0.9)
 			light.omni_range = 9.0
@@ -82,6 +86,30 @@ func _make_base(base: Dictionary) -> Node3D:
 	return node
 
 
+## Build the parts of a base that changed, and remove the parts that are gone.
+func _sync_base(index: int) -> void:
+	var split := {}
+	for key: Vector4i in building.bases[index].pieces:
+		var part := Vector2i(floori(key.x / float(PART)), floori(key.z / float(PART)))
+		if not split.has(part):
+			split[part] = {}
+		split[part][key] = building.bases[index].pieces[key]
+	var shown: Dictionary = _parts[index]
+	for part: Vector2i in shown.keys():
+		if not split.has(part) or shown[part].hash != split[part].hash():
+			shown[part].node.free()
+			shown.erase(part)
+	for part: Vector2i in split:
+		if not shown.has(part):
+			var node := _make_part(split[part])
+			_bases[index].add_child(node)
+			shown[part] = {"hash": split[part].hash(), "node": node}
+	# A few lamps light the ground. More would slow the game.
+	var lamps := _bases[index].find_children("*", "OmniLight3D", true, false)
+	for i in lamps.size():
+		lamps[i].visible = i < 6
+
+
 func _base_transform(origin: DVec3, yaw: float, view_origin: DVec3) -> Transform3D:
 	return Transform3D(building.basis(origin, yaw), origin.sub(view_origin).to_v3())
 
@@ -89,20 +117,40 @@ func _base_transform(origin: DVec3, yaw: float, view_origin: DVec3) -> Transform
 func update(view_origin: DVec3) -> void:
 	if _built != building.revision:
 		_built = building.revision
-		for node in _bases:
-			node.free()
+		# A base that went away moves the others up, so match them by place.
+		var old_bases := _bases.duplicate()
+		var old_parts := _parts.duplicate()
 		_bases.clear()
+		_parts.clear()
 		for base: Dictionary in building.bases:
-			var node := _make_base(base)
-			# Place it first. A new solid body would start on top of the player.
-			node.transform = _base_transform(base.origin, base.yaw, view_origin)
-			add_child(node)
-			_bases.append(node)
+			var found := -1
+			for i in old_bases.size():
+				if old_bases[i] != null and old_bases[i].get_meta("origin") == base.origin.to_array():
+					found = i
+					break
+			if found >= 0:
+				_bases.append(old_bases[found])
+				_parts.append(old_parts[found])
+				old_bases[found] = null
+			else:
+				var node := Node3D.new()
+				node.set_meta("origin", base.origin.to_array())
+				# Place it first. A new solid body would start on top of the player.
+				node.transform = _base_transform(base.origin, base.yaw, view_origin)
+				add_child(node)
+				_bases.append(node)
+				_parts.append({})
+		for node: Node3D in old_bases:
+			if node != null:
+				node.free()
+		for i in _bases.size():
+			_sync_base(i)
 	for i in _bases.size():
 		var want := _base_transform(building.bases[i].origin, building.bases[i].yaw, view_origin)
 		if not _bases[i].transform.is_equal_approx(want):
 			_bases[i].transform = want
-			(_bases[i].get_child(_bases[i].get_child_count() - 1) as StaticBody3D).force_update_transform()
+			for body: StaticBody3D in _bases[i].find_children("*", "StaticBody3D", true, false):
+				body.force_update_transform()
 
 
 func show_ghost(kind: String, spot: Dictionary, good: bool, view_origin: DVec3) -> void:

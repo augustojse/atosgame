@@ -197,3 +197,31 @@ func test_a_player_who_joins_again_gets_their_things_back() -> void:
 		net.close()
 		net.get_parent().queue_free()
 	await frames(2)
+
+
+func test_an_old_place_from_a_client_does_not_undo_a_move() -> void:
+	var host := _peer("Old0")
+	check_eq(host.host(PORT + 2), OK, "host")
+	host.sim.add_player(1)
+	var client := _peer("Old1")
+	client.join("127.0.0.1", PORT + 2)
+	client.sim.add_player(client.local_id())
+	await _wait(1.0)
+	var id := client.local_id()
+	var sim := host.sim
+	var there := sim.planet.surface_point(
+			sim.ship_pos.add(sim.ship_pos.tangent().scaled(80.0)).normalized())
+	# The host moves the player, as a respawn or a rejoin does.
+	sim.players[id].pos = there.copy()
+	sim.players[id].warps += 1
+	# The client has not heard yet and still sends its old place.
+	var p: Dictionary = client.sim.players[id]
+	client._server_motion.rpc_id(1, p.pos.to_array(), false, false, false, p.face, false, p.warps)
+	await _wait(0.2)
+	check(sim.players[id].pos.distance_to(there) < 1.0, "the move stays")
+	await _wait(1.0)
+	check(client.sim.players[id].pos.distance_to(there) < 1.0, "the client goes there")
+	for net: NetSession in [client, host]:
+		net.close()
+		net.get_parent().queue_free()
+	await frames(2)

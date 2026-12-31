@@ -115,3 +115,30 @@ func test_the_view_makes_pieces_solid() -> void:
 	check_eq(view.find_children("*", "CollisionShape3D", true, false).size(), 1, "built again")
 	view.queue_free()
 	await frames(1)
+
+
+func test_placing_a_piece_builds_only_its_part_of_a_large_base() -> void:
+	var sim := _rich_sim()
+	_place(sim, "wood_floor")
+	var pieces: Dictionary = sim.building.bases[0].pieces
+	for i in 500:
+		pieces[Vector4i(i % 25 + 1, 0, i / 25, Building.FLOOR)] = ["metal_floor", 0]
+	sim.building.revision += 1
+	var view := BuildingView.new()
+	view.building = sim.building
+	tree.root.add_child(view)
+	view.update(sim.start_position())
+	var before := view.find_children("*", "MeshInstance3D", true, false)
+	pieces[Vector4i(1, 1, 1, Building.BLOCK)] = ["crate", 0]
+	sim.building.revision += 1
+	view.update(sim.start_position())
+	var after := view.find_children("*", "MeshInstance3D", true, false)
+	var kept := after.filter(func(n: Node) -> bool: return before.has(n)).size()
+	check(before.size() > 20 and kept == before.size() - 1,
+			"kept %d of %d meshes" % [kept, before.size()])
+	sim.building.bases.clear()
+	sim.building.revision += 1
+	view.update(sim.start_position())
+	check_eq(view.find_children("*", "CollisionShape3D", true, false).size(), 0, "all gone")
+	view.queue_free()
+	await frames(1)
