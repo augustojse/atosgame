@@ -79,6 +79,18 @@ To get your points back, go to the ship and choose "Learn again". The same actio
 ## Regions and landmarks
 
 Teyra has 8 regions. The top line of the screen shows the name of your region. Each region has one giant landmark.
+
+Each region has its own ground color and shape. The camp region, Lantern Reach, keeps the usual hills.
+
+| Region | Ground |
+|---|---|
+| Glass Shelf | Wide, low, ice-blue shelf |
+| Howling Spine | Sharp ridges that also rise from the sea |
+| Mosswater | Green land that water cuts into |
+| The Pale Crown | Pale land with deep hollows |
+| Emberstep | Red steps |
+| Thornfield | Stone pillars, on land and in the sea |
+| Farlight | Gold dunes |
 The first one, the Old Arch, stands about 500 m from your camp. When you reach a landmark, you get Wayfaring experience.
 The menu page "Creatures" shows how many landmarks you found.
 

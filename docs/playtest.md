@@ -54,3 +54,9 @@ Judge (A10):
 - Would you play for one more hour? If not, why?
 - Sound and music: keep, change or remove?
 - Look: does it match what you want? See [the art guide](../design/art-guide.md).
+
+## Regions (when you have time)
+
+Walk or fly to two or three regions. Claude picked the colors and shapes. Each one is one number in `data/regions.json` or one line in `src/core/planet.gd`.
+- Which region is the best? Which one looks wrong?
+- Do you want the shapes to be larger or smaller?

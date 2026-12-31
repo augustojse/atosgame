@@ -65,3 +65,24 @@ func test_region_colors_blend_without_a_hard_line() -> void:
 		jump = maxf(jump, absf(weights[0] - last))
 		last = weights[0]
 	check(jump < 0.1, "largest step %.3f" % jump)
+
+
+func test_each_region_has_its_own_land_and_the_camp_keeps_its() -> void:
+	var sim := GameSim.create()
+	var bare := Planet.new(sim.planet.config)
+	var camp := sim.start_position().normalized()
+	check_eq(sim.planet.height(camp), bare.height(camp), "the camp did not move")
+	var changed := 0
+	for i in range(1, 8):
+		var centre: DVec3 = sim.regions.centres[i]
+		var east: Vector3 = centre.tangent().to_v3()
+		var north: Vector3 = centre.to_v3().cross(east)
+		var moved := 0
+		for x in range(-8, 9):
+			for z in range(-8, 9):
+				var dir: DVec3 = centre.scaled(sim.planet.radius).add_v3(east * (x * 50.0) + north * (z * 50.0)).normalized()
+				moved += 1 if absf(sim.planet.height(dir) - bare.height(dir)) > 3.0 else 0
+		changed += 1 if moved >= 10 else 0
+		check_eq(sim.planet.height(centre), bare.height(centre), "the landmark ground did not move")
+	check(changed >= 6, "%d of 7 regions have their own land" % changed)
+	check(sim.planet.height(sim.elder_dir) > 1.0, "the Elder Belltree stands on land")
