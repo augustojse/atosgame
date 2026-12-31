@@ -1,0 +1,28 @@
+{
+  "nodes": {
+    "fiber":    {"item": "fiber",    "yield": 3, "tool": "",       "respawn_days": 1},
+    "stone":    {"item": "stone",    "yield": 2, "tool": "",       "respawn_days": 2},
+    "reedwood": {"item": "reedwood", "yield": 4, "tool": "cutter", "respawn_days": 2},
+    "ferrite":  {"item": "ferrite",  "yield": 3, "tool": "cutter", "respawn_days": 3},
+    "glowsap":  {"item": "glowsap",  "yield": 2, "tool": "cutter", "respawn_days": 1},
+    "bulbfruit":{"item": "bulbfruit","yield": 2, "tool": "",       "respawn_days": 1}
+  },
+  "recipes": {
+    "cutter":        {"name": "Cutter",        "cost": {"stone": 3, "fiber": 4},       "station": ""},
+    "flask":         {"name": "Flask",         "cost": {"fiber": 6, "reedwood": 2},    "station": ""},
+    "ferrite_plate": {"name": "Ferrite plate", "cost": {"ferrite": 3, "reedwood": 1},  "station": "smelter"},
+    "fuel_cell":     {"name": "Fuel cell",     "cost": {"glowsap": 4, "fiber": 1},     "station": "workbench"},
+    "roast_bulbfruit": {"name": "Roast bulbfruit", "cost": {"bulbfruit": 1},           "station": "campfire"}
+  },
+  "buildings": {
+    "campfire":  {"name": "Campfire",  "cost": {"stone": 4, "reedwood": 5}},
+    "workbench": {"name": "Workbench", "cost": {"reedwood": 10, "stone": 6}},
+    "smelter":   {"name": "Smelter",   "cost": {"stone": 15, "ferrite": 5}},
+    "bed":       {"name": "Bed",       "cost": {"reedwood": 8, "fiber": 10}}
+  },
+  "repairs": {
+    "hull":      {"name": "Hull",      "cost": {"ferrite_plate": 10}},
+    "engines":   {"name": "Engines",   "cost": {"fuel_cell": 6}},
+    "lift_core": {"name": "Lift core", "cost": {"skyseed": 3}}
+  }
+}

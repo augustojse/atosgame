@@ -38,5 +38,5 @@ specialists:
 
 commands:
   run: godot --path .
-  test: godot --headless --path . -s res://tests/run_tests.gd
+  test: godot --headless --path . --fixed-fps 60 -s res://tests/run_tests.gd
   smoke: godot --headless --path . --quit-after 120

@@ -1,0 +1,63 @@
+extends TestCase
+
+
+func _planet() -> Planet:
+	return Planet.new(GameData.load_json("planet"))
+
+
+func test_dvec3_keeps_millimetres_far_from_origin() -> void:
+	var far := DVec3.new(1000000.0, 0, 0)
+	check_near(far.add_v3(Vector3(0.001, 0, 0)).sub(far).x, 0.001, 0.0000001, "64-bit step")
+
+
+func test_same_seed_gives_same_planet() -> void:
+	var a := _planet()
+	var b := _planet()
+	var d := DVec3.new(0.3, -0.5, 0.8).normalized()
+	check_eq(a.height(d), b.height(d), "height")
+	check(a.find_spawn().distance_to(b.find_spawn()) == 0.0, "spawn point")
+
+
+func test_spawn_is_dry_forest_near_water() -> void:
+	var p := _planet()
+	var d := p.find_spawn()
+	check(p.height(d) > 0.0, "spawn above water")
+	check_eq(p.biome(d, p.height(d)), "forest", "spawn biome")
+	check(p.near_water(d, 90.0) or p.near_water(d, 150.0), "water within 150 m")
+
+
+func test_children_tile_their_parent() -> void:
+	var parent := Vector4i(2, 1, 1, 0)
+	var b := Quadtree.bounds(parent)
+	for child in Quadtree.children(parent):
+		var c := Quadtree.bounds(child)
+		check(c[0] >= b[0] and c[0] + c[2] <= b[0] + b[2] + 0.000001, "child inside parent (u)")
+		check_near(c[2], b[2] * 0.5, 0.000001, "child width")
+
+
+func test_cube_faces_wind_outward() -> void:
+	for face: Array in Planet.FACES:
+		var n: Vector3 = face[0]
+		check_eq((face[1] as Vector3).cross(face[2]), n, "u x v equals the face normal")
+
+
+func test_neighbour_chunks_share_edge_vertices() -> void:
+	var p := _planet()
+	var a := ChunkBuilder.build(p, Vector4i(4, 3, 3, 3), 8)
+	var b := ChunkBuilder.build(p, Vector4i(4, 3, 4, 3), 8)
+	for row in 9:
+		var left: DVec3 = a.center.add_v3(a.verts[row * 9 + 8])
+		var right: DVec3 = b.center.add_v3(b.verts[row * 9])
+		check(left.distance_to(right) < 0.01, "edge gap %f m in row %d" % [left.distance_to(right), row])
+
+
+func test_scatter_is_deterministic_and_findable() -> void:
+	var p := _planet()
+	var level := Scatter.level_for(p, Scatter.SMALL_CELL_M)
+	var cell: Vector4i = Quadtree.nodes_near(p, p.surface_point(p.find_spawn()), level, 80.0)[0]
+	var items := Scatter.cell_items(p, cell)
+	check(items.size() > 0, "cell has items")
+	var again := Scatter.cell_items(p, cell)
+	check_eq(again.size(), items.size(), "same count")
+	check_eq(Scatter.find(p, items[0].id).kind, items[0].kind, "find by id")
+	check(Scatter.find(p, "9:9:9:9:9").is_empty(), "a bad id finds nothing")

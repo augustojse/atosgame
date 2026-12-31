@@ -1,0 +1,35 @@
+# How to run and play the Stage 1 build
+
+## Run
+1. Download [Godot 4.8 for Linux](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip).
+2. Unzip the file.
+3. In the repository folder, run `/path/to/Godot_v4.8-stable_linux.x86_64 --path . --import` once.
+4. Run `/path/to/Godot_v4.8-stable_linux.x86_64 --path .`
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D, mouse | Move and look |
+| Shift, Space | Sprint, jump |
+| E | Gather, board, leave. Hold to climb a leg of the Orrun or to hold on |
+| Q, F, C | Drink, eat, fill the flask |
+| 1 to 5 | Craft: cutter, flask, ferrite plate, fuel cell, roast bulbfruit |
+| F1 to F4 | Build: campfire, workbench, smelter, bed |
+| R | Repair the Lark |
+| V, H, Esc | Camera, help, release the mouse |
+| F9 | Debug: repair the Lark at once |
+| Ship: W A S D, Space, Ctrl | Fly, climb, descend |
+
+## Co-op (early)
+- Host: add `-- --host` to the run command. The port is UDP 24565.
+- Join: add `-- --join=HOST_ADDRESS`.
+
+Co-op shares the world state. It does not draw the other players yet.
+
+## Tests and screenshots
+- Tests: `godot --headless --path . --fixed-fps 60 -s res://tests/run_tests.gd`
+- Screenshots: `xvfb-run -a godot --path . -- --shots=/tmp/shots`
+
+## Not in this build
+Glider, night cold, warmth, skitters, beacons, swimming stamina, the Orrun neck ramp, ship fuel use, saving, sound.

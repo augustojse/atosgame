@@ -1,0 +1,20 @@
+{
+  "name": "Teyra",
+  "seed": 20261231,
+  "radius_m": 4000,
+  "atmosphere_m": 1200,
+  "gravity": 9.8,
+  "continent_wavelength_m": 2600,
+  "continent_height_m": 90,
+  "land_bias": 0.16,
+  "mountain_wavelength_m": 900,
+  "mountain_height_m": 230,
+  "hill_wavelength_m": 190,
+  "hill_height_m": 12,
+  "detail_wavelength_m": 28,
+  "detail_height_m": 0.9,
+  "highland_height_m": 70,
+  "day_length_s": 1800,
+  "day_fraction": 0.667,
+  "terrain": {"max_level": 7, "grid": 24, "split_factor": 1.8, "collision_range_m": 90}
+}

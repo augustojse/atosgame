@@ -1,0 +1,424 @@
+class_name GameSim
+extends RefCounted
+## Authoritative game state. Every player action goes through submit(), so a
+## co-op host can run the same code for all players.
+
+signal event(player_id: int, text: String)
+
+var planet: Planet
+var rules: Dictionary
+var items: Dictionary
+var creature_config: Dictionary
+var flight_config: Dictionary
+var creature: CreatureSim
+var spawn_dir: DVec3
+var ship_pos: DVec3
+## Seconds of game time. Day begins at 0; a new game starts in the morning.
+var clock: float = 0.0
+var players: Dictionary = {}
+## Item id -> clock time when it grows back.
+var harvested: Dictionary = {}
+## [{"kind": String, "pos": DVec3}]
+var buildings: Array[Dictionary] = []
+var repaired: Dictionary = {}
+var pods_ready: Array[float] = []
+
+var _jumps: int = 0
+
+
+func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionary,
+		creature_cfg: Dictionary, flight_cfg: Dictionary) -> void:
+	planet = Planet.new(planet_cfg)
+	rules = survival_cfg
+	items = item_cfg
+	creature_config = creature_cfg
+	flight_config = flight_cfg
+	spawn_dir = planet.find_spawn()
+	clock = float(planet.config.day_length_s) * float(planet.config.day_fraction) * 0.25
+	ship_pos = planet.surface_point(spawn_dir)
+	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
+	creature = CreatureSim.new(planet, creature_cfg, near)
+	for i in int(creature_cfg.pods):
+		pods_ready.append(0.0)
+
+
+static func create() -> GameSim:
+	return GameSim.new(GameData.load_json("planet"), GameData.load_json("survival"),
+		GameData.load_json("items"), GameData.load_json("creature"), GameData.load_json("flight"))
+
+
+func is_night() -> bool:
+	var day := float(planet.config.day_length_s)
+	return fposmod(clock, day) > day * float(planet.config.day_fraction)
+
+
+## Universe position where a player starts or wakes up.
+func start_position() -> DVec3:
+	for b in buildings:
+		if b.kind == "bed":
+			return planet.surface_point(b.pos.normalized(), 1.0)
+	var side := spawn_dir.tangent()
+	return planet.surface_point(ship_pos.add(side.scaled(9.0)).normalized(), 1.0)
+
+
+func add_player(id: int) -> Dictionary:
+	players[id] = {
+		"pos": start_position(), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
+		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
+		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
+		"rest": 0.0, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
+		"thrust_left": 0.0, "reached_orbit": false, "deaths": 0,
+	}
+	return players[id]
+
+
+func remove_player(id: int) -> void:
+	players.erase(id)
+
+
+## Movement is owned by the player's own computer; the sim records it.
+func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding: bool) -> void:
+	if not players.has(id):
+		return
+	var p: Dictionary = players[id]
+	p.pos = pos
+	p.sprinting = sprinting
+	p.climbing = climbing
+	p.riding = riding
+
+
+func count(id: int, item: String) -> int:
+	return int(players[id].inventory.get(item, 0))
+
+
+func has_station(kind: String, pos: DVec3) -> bool:
+	if kind == "":
+		return true
+	for b in buildings:
+		if b.kind == kind and b.pos.distance_to(pos) <= float(rules.station_range_m):
+			return true
+	return false
+
+
+func is_harvested(item_id: String) -> bool:
+	return harvested.get(item_id, 0.0) > clock
+
+
+## Apply one action. Types: harvest{id}, craft{recipe}, build{kind},
+## repair{part}, drink, fill, eat, pick_pod, board, leave, jump, stomp, fall{speed},
+## debug_repair. Returns true when the action was legal.
+func submit(id: int, action: Dictionary) -> bool:
+	if not players.has(id):
+		return false
+	var p: Dictionary = players[id]
+	match String(action.get("type", "")):
+		"harvest":
+			return _harvest(id, p, String(action.get("id", "")))
+		"craft":
+			return _craft(id, p, String(action.get("recipe", "")))
+		"build":
+			return _build(id, p, String(action.get("kind", "")))
+		"repair":
+			return _repair(id, p, String(action.get("part", "")))
+		"drink":
+			return _drink(id, p)
+		"fill":
+			if count(id, "flask") == 0 or not planet.near_water(p.pos.normalized(), float(rules.reach_m)):
+				return false
+			p.flask = int(rules.flask_drinks)
+			event.emit(id, "Flask filled.")
+			return true
+		"eat":
+			return _eat(id, p)
+		"pick_pod":
+			return _pick_pod(id, p)
+		"board":
+			if p.in_ship or p.pos.distance_to(ship_pos) > float(rules.ship_range_m):
+				return false
+			if repaired.size() < items.repairs.size():
+				event.emit(id, "The Lark is broken. Repair all three systems first.")
+				return false
+			p.in_ship = true
+			return true
+		"leave":
+			if not p.in_ship or planet.altitude(p.pos) > float(flight_config.exit_max_height_m) \
+					or planet.height(p.pos.normalized()) < 0.5:
+				return false
+			p.in_ship = false
+			ship_pos = planet.surface_point(p.pos.normalized())
+			return true
+		"jump":
+			if p.riding:
+				_jumps += 1
+			return p.riding
+		"stomp":
+			if p.in_ship or p.riding \
+					or p.pos.distance_to(creature.pos) > float(creature_config.length_m):
+				return false
+			p.health = maxf(1.0, p.health - float(creature_config.foot_damage))
+			event.emit(id, "The %s knocked you down." % creature_config.name)
+			return true
+		"fall":
+			var over := float(action.get("speed", 0.0)) - float(rules.safe_fall_speed)
+			if over <= 0.0:
+				return false
+			p.health -= over * float(rules.fall_damage_per_mps)
+			return true
+		"debug_repair":
+			for part in items.repairs:
+				repaired[part] = true
+			event.emit(id, "Debug: the Lark is repaired.")
+			return true
+	return false
+
+
+func _can_pay(p: Dictionary, cost: Dictionary) -> bool:
+	for item in cost:
+		if int(p.inventory.get(item, 0)) < int(cost[item]):
+			return false
+	return true
+
+
+func _pay(p: Dictionary, cost: Dictionary) -> void:
+	for item in cost:
+		p.inventory[item] = int(p.inventory[item]) - int(cost[item])
+		if p.inventory[item] <= 0:
+			p.inventory.erase(item)
+
+
+func _give(p: Dictionary, item: String, amount: int) -> bool:
+	var have := int(p.inventory.get(item, 0))
+	if have + amount > int(rules.inventory_stack):
+		return false
+	p.inventory[item] = have + amount
+	return true
+
+
+func _harvest(id: int, p: Dictionary, item_id: String) -> bool:
+	if p.in_ship or is_harvested(item_id):
+		return false
+	var node := Scatter.find(planet, item_id)
+	if node.is_empty() or not items.nodes.has(node.kind):
+		return false
+	if p.pos.distance_to(planet.surface_point(node.dir)) > float(rules.reach_m):
+		return false
+	var info: Dictionary = items.nodes[node.kind]
+	if info.tool != "" and count(id, info.tool) == 0:
+		event.emit(id, "You need a %s." % info.tool)
+		return false
+	if not _give(p, info.item, int(info.yield)):
+		event.emit(id, "You cannot carry more %s." % info.item)
+		return false
+	harvested[item_id] = clock + float(info.respawn_days) * float(planet.config.day_length_s)
+	event.emit(id, "+%d %s" % [int(info.yield), info.item])
+	return true
+
+
+func _craft(id: int, p: Dictionary, recipe: String) -> bool:
+	if not items.recipes.has(recipe):
+		return false
+	var r: Dictionary = items.recipes[recipe]
+	if (recipe == "cutter" or recipe == "flask") and count(id, recipe) > 0:
+		return false
+	if not has_station(r.station, p.pos):
+		event.emit(id, "You need a %s nearby." % r.station)
+		return false
+	if not _can_pay(p, r.cost) or int(p.inventory.get(recipe, 0)) >= int(rules.inventory_stack):
+		return false
+	_pay(p, r.cost)
+	_give(p, recipe, 1)
+	event.emit(id, "Crafted: %s." % r.name)
+	return true
+
+
+func _build(id: int, p: Dictionary, kind: String) -> bool:
+	if not items.buildings.has(kind) or p.in_ship or p.riding:
+		return false
+	var info: Dictionary = items.buildings[kind]
+	var dir: DVec3 = p.pos.normalized()
+	if planet.height(dir) < 0.5 or not _can_pay(p, info.cost):
+		return false
+	_pay(p, info.cost)
+	buildings.append({"kind": kind, "pos": planet.surface_point(dir)})
+	event.emit(id, "Built: %s." % info.name)
+	return true
+
+
+func _repair(id: int, p: Dictionary, part: String) -> bool:
+	if not items.repairs.has(part) or repaired.has(part):
+		return false
+	var info: Dictionary = items.repairs[part]
+	if p.pos.distance_to(ship_pos) > float(rules.ship_range_m) or not _can_pay(p, info.cost):
+		return false
+	_pay(p, info.cost)
+	repaired[part] = true
+	event.emit(id, "%s repaired." % info.name)
+	return true
+
+
+func _drink(id: int, p: Dictionary) -> bool:
+	if p.water >= float(rules.max_water):
+		return false
+	if planet.near_water(p.pos.normalized(), float(rules.reach_m)):
+		p.water = float(rules.max_water)
+	elif p.flask > 0:
+		p.flask -= 1
+		p.water = minf(float(rules.max_water), p.water + float(rules.drink_restore))
+	else:
+		return false
+	p.water_grace = float(rules.water_grace_s)
+	event.emit(id, "You drank water.")
+	return true
+
+
+func _eat(id: int, p: Dictionary) -> bool:
+	if p.food >= float(rules.max_food):
+		return false
+	for food in [["roast_bulbfruit", "roast_restore"], ["bulbfruit", "fruit_restore"]]:
+		if int(p.inventory.get(food[0], 0)) > 0:
+			_pay(p, {food[0]: 1})
+			p.food = minf(float(rules.max_food), p.food + float(rules[food[1]]))
+			p.food_grace = float(rules.food_grace_s)
+			event.emit(id, "You ate a bulbfruit.")
+			return true
+	return false
+
+
+func ripe_pods() -> int:
+	var n := 0
+	for t in pods_ready:
+		n += 1 if t <= clock else 0
+	return n
+
+
+func _pick_pod(id: int, p: Dictionary) -> bool:
+	if not p.riding:
+		return false
+	for i in pods_ready.size():
+		if pods_ready[i] <= clock and _give(p, "skyseed", 1):
+			pods_ready[i] = clock + float(planet.config.day_length_s)
+			event.emit(id, "+1 skyseed")
+			return true
+	return false
+
+
+func tick(dt: float) -> void:
+	clock += dt
+	var sprinting := 0
+	for id in players:
+		if players[id].riding and players[id].sprinting:
+			sprinting += 1
+	creature.tick(dt, is_night(), sprinting, _jumps)
+	_jumps = 0
+	for id in players:
+		_tick_player(id, players[id], dt)
+
+
+func _tick_player(id: int, p: Dictionary, dt: float) -> void:
+	_tick_need(p, "water", "water_grace", float(rules.water_drain_per_s), dt)
+	_tick_need(p, "food", "food_grace", float(rules.food_drain_per_s), dt)
+	var starving: bool = p.water <= 0.0 or p.food <= 0.0
+	if starving and p.health > float(rules.needs_health_floor):
+		p.health = maxf(float(rules.needs_health_floor), p.health - float(rules.needs_damage_per_s) * dt)
+	elif not starving and p.health > 0.0 and p.water > float(rules.regen_min_need) \
+			and p.food > float(rules.regen_min_need):
+		p.health = minf(float(rules.max_health), p.health + float(rules.regen_per_s) * dt)
+
+	var cost := 0.0
+	if p.sprinting:
+		cost += float(rules.sprint_cost_per_s)
+	if p.climbing:
+		cost += float(rules.climb_cost_per_s)
+	if p.riding and creature.shake_left > 0.0:
+		cost += float(creature_config.shake_drain_per_s)
+	var limit := float(rules.max_stamina) * (0.5 if starving else 1.0)
+	if cost > 0.0:
+		p.stamina = maxf(0.0, p.stamina - cost * dt)
+		p.rest = 0.0
+	else:
+		p.rest += dt
+		if p.rest >= float(rules.stamina_regen_delay_s):
+			p.stamina = minf(limit, p.stamina + float(rules.stamina_regen_per_s) * dt)
+
+	if p.in_ship and not p.reached_orbit \
+			and planet.altitude(p.pos) >= float(flight_config.star_map_height_m):
+		p.reached_orbit = true
+		event.emit(id, "Orbit reached. One other world on the star map. Range not sufficient.")
+	if p.health <= 0.0:
+		p.health = float(rules.max_health)
+		p.water = float(rules.max_water) * 0.6
+		p.food = float(rules.max_food) * 0.6
+		p.pos = start_position()
+		p.in_ship = false
+		p.riding = false
+		p.deaths += 1
+		event.emit(id, "You collapsed. You woke up at your camp.")
+
+
+func _tick_need(p: Dictionary, need: String, grace: String, drain: float, dt: float) -> void:
+	if p[grace] > 0.0:
+		p[grace] = maxf(0.0, p[grace] - dt)
+	else:
+		p[need] = maxf(0.0, p[need] - drain * dt)
+
+
+## The next goal of the Stage 1 chain, as text for the HUD.
+func objective(id: int) -> String:
+	var p: Dictionary = players[id]
+	var built := {}
+	for b in buildings:
+		built[b.kind] = true
+	if p.reached_orbit:
+		return "You reached orbit. Stage 1 is complete."
+	if repaired.size() == items.repairs.size():
+		return "Board the Lark (E) and climb to 2000 m."
+	if count(id, "cutter") == 0:
+		return "Gather 3 stone and 4 fiber, then craft a cutter (1)."
+	if not built.has("campfire"):
+		return "Build a campfire (F1): 4 stone, 5 reedwood."
+	if not built.has("workbench"):
+		return "Build a workbench (F2): 10 reedwood, 6 stone."
+	if not built.has("smelter") and not repaired.has("hull"):
+		return "Build a smelter (F3): 15 stone, 5 ferrite."
+	if not repaired.has("hull"):
+		return "Craft 10 ferrite plates (3), then repair the hull at the Lark (R)."
+	if not repaired.has("engines"):
+		return "Craft 6 fuel cells (4), then repair the engines at the Lark (R)."
+	return "Climb an Orrun leg (hold E), pick 3 skyseeds (E), repair the lift core (R)."
+
+
+## Plain-data copy of the shared state, for sending to other players.
+func snapshot() -> Dictionary:
+	var list := {}
+	for id in players:
+		var p: Dictionary = players[id].duplicate(true)
+		p.pos = players[id].pos.to_array()
+		list[id] = p
+	var built: Array = []
+	for b in buildings:
+		built.append([b.kind, b.pos.to_array()])
+	return {"clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
+		"creature": creature.snapshot()}
+
+
+## Apply the host's state on a client. The client keeps its own motion.
+func apply_snapshot(s: Dictionary, own_id: int) -> void:
+	clock = s.clock
+	var next := {}
+	for id in s.players:
+		var p: Dictionary = s.players[id].duplicate(true)
+		p.pos = DVec3.from_array(p.pos)
+		if id == own_id and players.has(id) and p.deaths == players[id].deaths:
+			for key in ["pos", "sprinting", "climbing", "riding"]:
+				p[key] = players[id][key]
+		next[id] = p
+	players = next
+	harvested = s.harvested.duplicate()
+	buildings.clear()
+	for b in s.buildings:
+		buildings.append({"kind": b[0], "pos": DVec3.from_array(b[1])})
+	repaired = s.repaired.duplicate()
+	pods_ready.assign(s.pods)
+	ship_pos = DVec3.from_array(s.ship)
+	creature.apply_snapshot(s.creature, is_night())
