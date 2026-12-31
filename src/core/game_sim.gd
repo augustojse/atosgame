@@ -63,6 +63,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	skitters = SkitterSim.new(planet, GameData.load_json("fauna").skitter)
 	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
 	study = Study.new(GameData.load_json("study"))
+	hoppers.set_camp(start_position())
 	elder_dir = _find_elder()
 
 

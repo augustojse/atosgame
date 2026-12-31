@@ -13,6 +13,15 @@ Judge:
 - Do walk, run and jump feel right? Does the astronaut look alive?
 - Is the camera in the way?
 
+## The ridgehoppers (3 minutes)
+1. Press Esc and open "Creatures". It gives the distance and the direction of the herd.
+2. Walk to the yellow ground. The herd is 75 to 150 m from the camp.
+3. Look at an animal and press T. Stay near for 30 seconds. Do not run.
+
+Judge:
+- Did you find the herd without more help?
+- Do the animals look and move like animals?
+
 ## The Orrun (8 minutes)
 The Orrun is the giant animal. From the start, turn your back to the ship.
 It is about 300 m away, and it walks.

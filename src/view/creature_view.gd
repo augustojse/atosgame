@@ -25,6 +25,8 @@ var _plates: Array[Node3D] = []
 var _pods: Array[Node3D] = []
 var _burr := Node3D.new()
 var _calm := Node3D.new()
+## Tall things on the back that can hide a player: [node, centres, radius].
+var _tall: Array = []
 var _time := 0.0
 
 
@@ -95,8 +97,14 @@ func _build_body(mat: Material) -> void:
 		var z := rng.randf_range(-19.0, 19.0)
 		var at := _top(x, z)
 		if i % 9 == 0:
-			m.tube(at, at + Vector3(0, 2.6, 0), 0.25, 0.1, 5, Color(0.30, 0.22, 0.30))
-			m.blob(at + Vector3(0, 3.0, 0), Vector3(1.4, 0.8, 1.4), Color(0.56, 0.30, 0.70))
+			var shrub := LowPoly.new()
+			shrub.tube(Vector3.ZERO, Vector3(0, 2.6, 0), 0.25, 0.1, 5, Color(0.30, 0.22, 0.30))
+			shrub.blob(Vector3(0, 3.0, 0), Vector3(1.4, 0.8, 1.4), Color(0.56, 0.30, 0.70))
+			var node := Node3D.new()
+			node.position = at
+			shrub.instance(mat, node)
+			_body.add_child(node)
+			_tall.append([node, [Vector3(0, 3.0, 0), Vector3(0, 1.6, 0)], 1.5])
 		elif i % 4 == 0:
 			m.blob(at + Vector3(0, 0.3, 0), Vector3(0.25, 0.35, 0.25), Color(0.55, 0.95, 0.90, 0.2), 5, 3)
 		else:
@@ -112,6 +120,7 @@ func _build_body(mat: Material) -> void:
 		pm.instance(mat, pod)
 		pod.position = _top(-3.0 + 1.5 * i, -12.0 + 6.0 * i)
 		_body.add_child(pod)
+		_tall.append([pod, [Vector3(0, 1.5, 0)], 0.9])
 		_pods.append(pod)
 
 	for i in 7:
@@ -122,6 +131,7 @@ func _build_body(mat: Material) -> void:
 		plate.position = _top(0.0, -18.0 + 6.0 * i)
 		_body.add_child(plate)
 		_plates.append(plate)
+		_tall.append([plate, [Vector3(0, 0.6, 0.1), Vector3(0, 1.5, 0.3), Vector3(0, 2.4, 0.6)], 1.0])
 
 	_neck.position = Vector3(0, 0, -half_l + 2.0)
 	_body.add_child(_neck)
@@ -176,6 +186,26 @@ func _build_task(mat: Material) -> void:
 func _quad(m: LowPoly, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, inside: Vector3) -> void:
 	m.tri(a, b, c, color, inside)
 	m.tri(a, c, d, color, inside)
+
+
+## Hide the tall things that stand between the camera and the player. Call it
+## each frame after update(), with places in the drawn world.
+func clear_view(camera: Vector3, player_points: Array) -> void:
+	for tall: Array in _tall:
+		var node: Node3D = tall[0]
+		var blocks := false
+		for centre: Vector3 in tall[1]:
+			var at: Vector3 = node.global_transform * centre
+			for point: Vector3 in player_points:
+				var line := camera - point
+				var t := clampf((at - point).dot(line) / maxf(0.0001, line.length_squared()), 0.0, 1.0)
+				if at.distance_to(point + line * t) < float(tall[2]):
+					blocks = true
+		# update() already hid the pods that are not ripe.
+		if _pods.has(node):
+			node.visible = node.visible and not blocks
+		else:
+			node.visible = not blocks
 
 
 func _top(x: float, z: float) -> Vector3:
