@@ -5,7 +5,7 @@ Status: current plan. All threads follow this file for the order of work.
 ## The goal
 
 A 3D open world survival RPG with multiplayer, building, giant plants and creatures, and space travel.
-The references are No Man's Sky (mechanics, world generation, building) and Avatar: Frontiers of Pandora (plants and creatures), and the worlds of A Song of Ice and Fire (flora and fauna lore).
+The references are No Man's Sky (mechanics, world generation, building), Avatar: Frontiers of Pandora (plants and creatures) and A Song of Ice and Fire (lore of plants and animals).
 
 The art style is stylized low poly with rich lighting. The camera is third person by default, with a first person option.
 The game must run on Linux and Windows. The game will be sold at a later date.
