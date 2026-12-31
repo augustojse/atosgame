@@ -14,9 +14,9 @@ stop one, ask in that thread.
 ## Rules for each work thread
 
 1. Take work from `production/rival-plan.md`: the first item that is not done, that
-   no open thread owns, and whose stage is open in `production/roadmap.md`. Mark it
+   no open thread owns, and whose conditions in the plan are met. Mark it
    done in the same PR, with the proof. One item is one thread.
-   Items A1 to A10 wait until the "Build first playable planet" thread releases `src/`.
+   The P items belong to the threads named in the plan.
 2. Do not edit files that another open thread or PR edits.
 3. Build on the newest unmerged branch that you depend on, and name it in the PR.
 4. Done means: `bash tools/ci/check.sh` passes, the `verify` skill is complete,

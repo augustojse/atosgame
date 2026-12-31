@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (Claude chose it, Augusto can change it)
+Superseded by [ADR-0003](adr-0003-digging-and-caves.md): Augusto asked for digging.
 
 ## Date
 
