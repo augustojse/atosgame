@@ -1,0 +1,321 @@
+class_name Player
+extends CharacterBody3D
+## The local player: walking, swimming, climbing and riding the Orrun, and
+## flying the Lark. Movement happens here; rules happen in GameSim.
+
+const HALF_HEIGHT := 0.9
+
+var sim: GameSim
+var net: NetSession
+var creature_view: CreatureView
+var origin := DVec3.new()
+
+var mode := "walk"  # walk, climb, ride, ship
+var upos: DVec3
+## Horizontal look direction, universe axes, at a right angle to "up".
+var heading := Vector3.FORWARD
+var pitch := -0.15
+var first_person := false
+var ship_velocity := Vector3.ZERO
+var ship_forward := Vector3.FORWARD
+var ride_local := Vector3.ZERO
+
+var camera := Camera3D.new()
+var _model := Node3D.new()
+var _limbs: Array[Node3D] = []
+var _climb_from := Vector3.ZERO
+var _climb_to := Vector3.ZERO
+var _climb_t := 0.0
+var _hop := 0.0
+var _hop_speed := 0.0
+var _fall_speed := 0.0
+var _walk_phase := 0.0
+var _deaths := 0
+
+
+func setup(game: GameSim, session: NetSession, orrun: CreatureView) -> void:
+	sim = game
+	net = session
+	creature_view = orrun
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.4
+	shape.height = HALF_HEIGHT * 2.0
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	add_child(col)
+	floor_snap_length = 0.6
+	floor_max_angle = deg_to_rad(52.0)
+	_build_model()
+	add_child(_model)
+	camera.near = 0.15
+	camera.far = 30000.0
+	camera.fov = 70.0
+	camera.top_level = true
+
+
+func _ready() -> void:
+	add_child(camera)
+	camera.make_current()
+
+
+func spawn(pos: DVec3, face: DVec3) -> void:
+	upos = pos.copy()
+	mode = "walk"
+	velocity = Vector3.ZERO
+	var up := up_vector()
+	var want := face.sub(upos).to_v3()
+	heading = (want - up * want.dot(up)).normalized()
+	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
+
+
+func state() -> Dictionary:
+	return sim.players[net.local_id()]
+
+
+func up_vector() -> Vector3:
+	return upos.normalized().to_v3()
+
+
+func rebase(new_origin: DVec3) -> void:
+	var shift := origin.sub(new_origin).to_v3()
+	position += shift
+	origin = new_origin
+
+
+func _build_model() -> void:
+	var mat := LowPoly.material(1.2)
+	var suit := Color(0.92, 0.60, 0.24)
+	var dark := Color(0.20, 0.22, 0.30)
+	var m := LowPoly.new()
+	m.tube(Vector3(0, -0.1, 0), Vector3(0, 0.45, 0), 0.24, 0.30, 7, suit)
+	m.blob(Vector3(0, 0.68, 0), Vector3(0.24, 0.25, 0.24), Color(0.90, 0.90, 0.92))
+	m.blob(Vector3(0, 0.69, -0.15), Vector3(0.17, 0.11, 0.12), Color(0.35, 0.85, 0.95, 0.5))
+	m.blob(Vector3(0, 0.22, 0.28), Vector3(0.22, 0.28, 0.14), dark)
+	m.instance(mat, _model)
+	for spec in [[-0.14, -0.1, 0.8, dark], [0.14, -0.1, 0.8, dark],
+			[-0.36, 0.38, 0.6, suit], [0.36, 0.38, 0.6, suit]]:
+		var limb := Node3D.new()
+		var lm := LowPoly.new()
+		lm.tube(Vector3.ZERO, Vector3(0, -spec[2], 0), 0.11, 0.08, 6, spec[3])
+		lm.instance(mat, limb)
+		limb.position = Vector3(spec[0], spec[1], 0)
+		_model.add_child(limb)
+		_limbs.append(limb)
+
+
+func step(dt: float, input: PlayerInput) -> void:
+	var p := state()
+	if p.deaths != _deaths:
+		_deaths = p.deaths
+		spawn(p.pos, sim.ship_pos)
+	_look(input)
+	match mode:
+		"walk":
+			_walk(dt, input, p)
+		"climb":
+			_climb(dt, input, p)
+		"ride":
+			_ride(dt, input, p)
+		"ship":
+			_fly(dt, input, p)
+	if p.in_ship and mode != "ship":
+		mode = "ship"
+		ship_velocity = Vector3.ZERO
+	sim.report_motion(net.local_id(), upos.copy(), p.sprinting, mode == "climb", mode == "ride")
+
+
+func _look(input: PlayerInput) -> void:
+	var up := up_vector()
+	heading = heading - up * heading.dot(up)
+	if heading.length() < 0.01:
+		heading = upos.tangent().to_v3()
+	heading = heading.normalized().rotated(up, -input.look.x)
+	pitch = clampf(pitch - input.look.y, -1.45, 1.45)
+
+
+func _wish(input: PlayerInput) -> Vector3:
+	var right := heading.cross(up_vector())
+	return (heading * input.move.y + right * input.move.x).limit_length(1.0)
+
+
+func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
+	var rules := sim.rules
+	var up := up_vector()
+	up_direction = up
+	var height := upos.length() - sim.planet.radius
+	var swimming := height < -1.2 and sim.planet.height(upos.normalized()) < -1.2
+	var wish := _wish(input)
+	p.sprinting = input.sprint and wish.length() > 0.1 and p.stamina > 1.0 and not swimming
+	var speed := float(rules.swim_speed) if swimming \
+			else float(rules.run_speed) if p.sprinting else float(rules.walk_speed)
+	var vertical := up * velocity.dot(up)
+	var flat := velocity - vertical
+	flat = flat.lerp(wish * speed, 1.0 - exp(-10.0 * dt))
+	var gravity := float(sim.planet.config.gravity)
+	if swimming:
+		vertical = up * clampf((-1.0 - height) * 3.0, -1.0, 2.5)
+		if input.jump:
+			vertical = up * 2.5
+	elif is_on_floor():
+		if input.jump_pressed:
+			vertical = up * sqrt(2.0 * gravity * float(rules.jump_height_m))
+	else:
+		vertical -= up * gravity * dt
+	velocity = flat + vertical
+	_fall_speed = maxf(0.0, -velocity.dot(up))
+	var was_air := not is_on_floor()
+	move_and_slide()
+	if was_air and is_on_floor() and _fall_speed > float(rules.safe_fall_speed):
+		net.request({"type": "fall", "speed": _fall_speed})
+	_sync_from_body()
+	# Safety net: never sink through the ground while chunks are loading.
+	var below := sim.planet.altitude(upos)
+	if below < -0.6:
+		upos = sim.planet.surface_point(upos.normalized(), 0.05)
+		position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
+		velocity -= up * minf(0.0, velocity.dot(up))
+	_walk_phase += flat.length() * dt * 2.2
+	_pose(up, heading if flat.length() < 0.3 else flat.normalized(), dt)
+	if input.hold and p.stamina > 5.0:
+		_try_climb()
+
+
+func _sync_from_body() -> void:
+	var feet := position - up_vector() * HALF_HEIGHT
+	upos = origin.add_v3(feet)
+
+
+func _try_climb() -> void:
+	var leg := creature_view.nearest_leg(upos)
+	var creature := sim.creature
+	if leg[1] < 0 or leg[0] > float(creature.config.climb_range_m) \
+			or creature.alarm_left > 0.0 or creature.shake_left > 0.0:
+		return
+	mode = "climb"
+	_climb_from = creature.to_local(upos)
+	_climb_to = creature_view.leg_top(leg[1])
+	_climb_t = 0.0
+
+
+func _climb(dt: float, input: PlayerInput, p: Dictionary) -> void:
+	var creature := sim.creature
+	p.sprinting = false
+	if not input.hold or p.stamina <= 0.0 or creature.shake_left > 0.0:
+		_fall_off()
+		return
+	_climb_t = minf(1.0, _climb_t + dt * float(sim.rules.climb_speed) \
+			/ _climb_from.distance_to(_climb_to))
+	upos = creature.to_universe(_climb_from.lerp(_climb_to, _climb_t))
+	_place(creature.body_basis().y, heading, dt)
+	if _climb_t >= 1.0:
+		mode = "ride"
+		ride_local = _climb_to
+		_hop = 0.0
+
+
+func _ride(dt: float, input: PlayerInput, p: Dictionary) -> void:
+	var creature := sim.creature
+	var basis := creature.body_basis()
+	var wish := basis.inverse() * _wish(input)
+	p.sprinting = input.sprint and Vector2(wish.x, wish.z).length() > 0.1 and p.stamina > 1.0
+	var speed := float(sim.rules.run_speed if p.sprinting else sim.rules.walk_speed)
+	ride_local.x += wish.x * speed * dt
+	ride_local.z += wish.z * speed * dt
+	if input.jump_pressed and _hop == 0.0:
+		_hop_speed = 4.8
+		_hop = 0.001
+		net.request({"type": "jump"})
+	if _hop > 0.0:
+		_hop_speed -= float(sim.planet.config.gravity) * dt
+		_hop = maxf(0.0, _hop + _hop_speed * dt)
+	ride_local.y = creature.deck_height(ride_local.x, ride_local.z) + _hop
+	upos = creature.to_universe(ride_local)
+	var grabbing: bool = input.hold and p.stamina > 0.0
+	if (creature.shake_left > 0.0 and not grabbing) or not creature.on_deck(ride_local.x, ride_local.z):
+		_fall_off()
+		return
+	_walk_phase += Vector2(wish.x, wish.z).length() * speed * dt * 2.2
+	var face := basis * Vector3(wish.x, 0, wish.z)
+	_place(basis.y, heading if face.length() < 0.1 else face.normalized(), dt)
+
+
+func _fall_off() -> void:
+	mode = "walk"
+	var up := up_vector()
+	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
+	velocity = sim.creature.body_basis().x * signf(ride_local.x) * 3.0
+
+
+func _fly(dt: float, input: PlayerInput, p: Dictionary) -> void:
+	var up := up_vector()
+	p.sprinting = false
+	var right := heading.cross(up)
+	ship_forward = heading.rotated(right.normalized(), pitch)
+	var wish := ship_forward * input.move.y + right * input.move.x
+	wish += up * (float(input.jump) - float(input.down))
+	var result := Flight.step(sim.planet, sim.flight_config, upos, ship_velocity, wish, dt)
+	upos = result.pos
+	ship_velocity = result.velocity
+	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
+	sim.ship_pos = upos.copy()
+	_model.visible = false
+
+
+## Put the body at `upos` without physics (climbing and riding).
+func _place(up: Vector3, face: Vector3, dt: float) -> void:
+	velocity = Vector3.ZERO
+	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
+	_pose(up, face, dt)
+
+
+func leave_ship() -> void:
+	mode = "walk"
+	var side := heading.cross(up_vector()).normalized()
+	upos = sim.planet.surface_point(upos.add_v3(side * 7.0).normalized(), 0.3)
+	position = upos.sub(origin).to_v3() + up_vector() * HALF_HEIGHT
+	velocity = Vector3.ZERO
+
+
+func _pose(up: Vector3, face: Vector3, dt: float) -> void:
+	_model.visible = not first_person
+	face = face - up * face.dot(up)
+	if face.length() < 0.01:
+		face = heading
+	var target := Basis(face.normalized().cross(up), up, -face.normalized()).orthonormalized()
+	_model.basis = _model.basis.orthonormalized().slerp(target, minf(1.0, dt * 12.0))
+	var swing := sin(_walk_phase) * (0.7 if velocity.length() > 0.5 or mode == "ride" else 0.0)
+	_limbs[0].rotation.x = swing
+	_limbs[1].rotation.x = -swing
+	_limbs[2].rotation.x = -swing * 0.7
+	_limbs[3].rotation.x = swing * 0.7
+	if mode == "climb":
+		_limbs[2].rotation.x = -2.6 + sin(_climb_t * 90.0) * 0.4
+		_limbs[3].rotation.x = -2.6 - sin(_climb_t * 90.0) * 0.4
+
+
+func update_camera() -> void:
+	var up := up_vector()
+	var right := heading.cross(up).normalized()
+	var look := heading.rotated(right, pitch)
+	var target := upos.sub(origin).to_v3() + up * 1.6
+	var distance := 0.0 if first_person else 6.0
+	if mode == "ship":
+		target = upos.sub(origin).to_v3() + up * 3.0
+		distance = 0.0 if first_person else 18.0
+	elif mode != "walk" and not first_person:
+		distance = 10.0
+		target += up * 1.0
+	var pos := target - look * distance + (up * 0.15 * distance)
+	var u := origin.add_v3(pos)
+	if mode != "ride" and sim.planet.altitude(u) < 0.6:
+		pos = sim.planet.surface_point(u.normalized(), 0.6).sub(origin).to_v3()
+	camera.global_position = pos
+	camera.look_at(pos + look, up)
+
+
+## Ship orientation for drawing: nose along the flight direction.
+func ship_basis() -> Basis:
+	var up := up_vector()
+	var right := heading.cross(up).normalized()
+	var forward := heading.rotated(right, clampf(pitch, -0.6, 0.6))
+	return Basis(forward.cross(right.cross(forward).normalized()), right.cross(forward).normalized(), -forward).orthonormalized()

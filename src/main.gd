@@ -1,0 +1,334 @@
+extends Node3D
+## Wires the game logic to the views, handles input, the floating origin and
+## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench.
+
+const REBASE_DISTANCE := 500.0
+const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
+const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bulbfruit"]
+
+var sim: GameSim
+var net := NetSession.new()
+var planet_view := PlanetView.new()
+var creature_view := CreatureView.new()
+var player := Player.new()
+var ship_view := ShipView.new()
+var hud := Hud.new()
+var origin := DVec3.new()
+var prompt := ""
+## A tool or test can set this to drive the player instead of the keyboard.
+var input_override: PlayerInput
+
+var _sun := DirectionalLight3D.new()
+var _env := Environment.new()
+var _sky := ShaderMaterial.new()
+var _mouse := Vector2.ZERO
+var _pressed := {}
+var _buildings: Array[Node3D] = []
+
+
+func _ready() -> void:
+	var args := _user_args()
+	_setup_input()
+	sim = GameSim.create()
+	net.sim = sim
+	net.name = "Net"
+	add_child(net)
+	if args.has("host"):
+		var err := net.host()
+		if err != OK:
+			push_error("Cannot host: %s" % error_string(err))
+	elif args.has("join"):
+		var err := net.join(args.join if args.join != "" else "127.0.0.1")
+		if err != OK:
+			push_error("Cannot join: %s" % error_string(err))
+	sim.add_player(net.local_id())
+	sim.event.connect(func(id: int, text: String) -> void:
+		if id == net.local_id():
+			hud.show_message(text))
+	_setup_sky()
+	origin = sim.start_position()
+	planet_view.setup(sim)
+	planet_view.origin = origin
+	add_child(planet_view)
+	creature_view.setup(sim)
+	add_child(creature_view)
+	creature_view.foot_landed.connect(_on_foot_landed)
+	ship_view.setup()
+	add_child(ship_view)
+	player.origin = origin
+	player.setup(sim, net, creature_view)
+	add_child(player)
+	player.spawn(sim.start_position(), sim.ship_pos)
+	add_child(hud)
+	hud.show_message("The Lark is down on %s. Three systems are broken." % sim.planet.config.name)
+	if args.has("shots"):
+		var tour: Node = load("res://tools/tour.gd").new()
+		tour.out_dir = args.shots
+		add_child(tour)
+	elif args.has("bench"):
+		add_child(load("res://tools/bench.gd").new())
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _user_args() -> Dictionary:
+	var out := {}
+	for arg in OS.get_cmdline_user_args():
+		var parts := arg.trim_prefix("--").split("=", true, 1)
+		out[parts[0]] = parts[1] if parts.size() > 1 else ""
+	return out
+
+
+func _setup_input() -> void:
+	var keys := {
+		"left": KEY_A, "right": KEY_D, "forward": KEY_W, "back": KEY_S, "jump": KEY_SPACE,
+		"down": KEY_CTRL, "sprint": KEY_SHIFT, "use": KEY_E, "drink": KEY_Q, "eat": KEY_F,
+		"fill": KEY_C, "repair": KEY_R, "camera": KEY_V, "help": KEY_H, "mouse": KEY_ESCAPE,
+		"debug_repair": KEY_F9,
+		"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5,
+		"build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
+	}
+	for action in keys:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var event := InputEventKey.new()
+		event.physical_keycode = keys[action]
+		InputMap.action_add_event(action, event)
+
+
+func _setup_sky() -> void:
+	_sky.shader = preload("res://src/view/shaders/sky.gdshader")
+	var sky := Sky.new()
+	sky.sky_material = _sky
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.5
+	_env.glow_hdr_threshold = 0.9
+	_env.fog_enabled = true
+	_env.fog_sky_affect = 0.0
+	var world := WorldEnvironment.new()
+	world.environment = _env
+	add_child(world)
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = 220.0
+	add_child(_sun)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_mouse += event.relative * 0.0025
+	elif event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _read_input() -> PlayerInput:
+	var input := PlayerInput.new()
+	input.move = Input.get_vector("left", "right", "back", "forward")
+	input.look = _mouse
+	_mouse = Vector2.ZERO
+	input.jump = Input.is_action_pressed("jump")
+	input.jump_pressed = Input.is_action_just_pressed("jump")
+	input.down = Input.is_action_pressed("down")
+	input.sprint = Input.is_action_pressed("sprint")
+	input.hold = Input.is_action_pressed("use")
+	input.use_pressed = Input.is_action_just_pressed("use")
+	return input
+
+
+func _physics_process(dt: float) -> void:
+	var id := net.local_id()
+	if not sim.players.has(id):
+		sim.add_player(id)
+	var input := input_override if input_override != null else _read_input()
+	player.step(dt, input)
+	if not net.is_client():
+		sim.tick(dt)
+	_context(input)
+	_hotkeys()
+	if player.position.length() > REBASE_DISTANCE:
+		_rebase(player.upos.copy())
+	creature_view.update(dt, origin, player.upos)
+
+
+func _process(dt: float) -> void:
+	var view := origin.add_v3(player.camera.global_position)
+	planet_view.update(view, player.upos)
+	player.update_camera()
+	_update_ship()
+	_update_sky()
+	_update_buildings()
+	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length())
+
+
+func _rebase(new_origin: DVec3) -> void:
+	origin = new_origin
+	player.rebase(origin)
+	planet_view.rebase(origin)
+
+
+## Choose what the E key does here, show it, and do it on a press.
+func _context(input: PlayerInput) -> void:
+	var p := player.state()
+	var reach := float(sim.rules.reach_m)
+	var action := {}
+	prompt = ""
+	if player.mode == "ship":
+		if sim.planet.altitude(player.upos) <= float(sim.flight_config.exit_max_height_m):
+			prompt = "E: leave the Lark"
+			action = {"type": "leave"}
+	elif player.mode == "ride":
+		if sim.ripe_pods() > 0 and p.inventory.get("skyseed", 0) < 3:
+			prompt = "E: pick a skyseed pod"
+			action = {"type": "pick_pod"}
+	elif player.mode == "walk":
+		var node := planet_view.nearest_node(player.upos, reach)
+		var near_ship := player.upos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
+		if creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
+			prompt = "Hold E: climb the %s" % sim.creature_config.name
+		elif not node.is_empty():
+			prompt = "E: gather %s" % node.kind
+			action = {"type": "harvest", "id": node.id}
+		elif near_ship and sim.repaired.size() == sim.items.repairs.size():
+			prompt = "E: board the Lark"
+			action = {"type": "board"}
+		elif near_ship:
+			prompt = "R: repair the Lark"
+		elif sim.planet.near_water(player.upos.normalized(), reach):
+			prompt = "Q: drink   C: fill flask"
+	if input.use_pressed and not action.is_empty():
+		net.request(action)
+		if action.type == "leave" and not player.state().in_ship:
+			player.leave_ship()
+	# A client hears from the host later that it left the ship.
+	if player.mode == "ship" and not player.state().in_ship:
+		player.leave_ship()
+
+
+func _just(action: String) -> bool:
+	return input_override == null and Input.is_action_just_pressed(action)
+
+
+func _hotkeys() -> void:
+	if _just("drink"):
+		net.request({"type": "drink"})
+	if _just("eat"):
+		net.request({"type": "eat"})
+	if _just("fill"):
+		net.request({"type": "fill"})
+	if _just("repair"):
+		for part in sim.items.repairs:
+			net.request({"type": "repair", "part": part})
+	if _just("debug_repair"):
+		net.request({"type": "debug_repair"})
+	for i in CRAFT_KEYS.size():
+		if _just("craft_%d" % i):
+			net.request({"type": "craft", "recipe": CRAFT_KEYS[i]})
+	for i in BUILD_KEYS.size():
+		if _just("build_%d" % i):
+			net.request({"type": "build", "kind": BUILD_KEYS[i]})
+	if _just("camera"):
+		player.first_person = not player.first_person
+	if _just("help"):
+		hud.toggle_help()
+	if _just("mouse"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_foot_landed(pos: DVec3) -> void:
+	if player.mode == "walk" and pos.distance_to(player.upos) < float(sim.creature_config.foot_push_radius_m):
+		var away := player.upos.sub(pos).to_v3()
+		away = (away - player.up_vector() * away.dot(player.up_vector())).normalized()
+		player.velocity += away * 9.0 + player.up_vector() * 4.0
+		net.request({"type": "stomp"})
+
+
+func _update_ship() -> void:
+	var flying := player.mode == "ship"
+	var pos := player.upos if flying else sim.ship_pos
+	var up := pos.normalized().to_v3()
+	var basis: Basis
+	if flying:
+		basis = player.ship_basis()
+	else:
+		var side := pos.tangent().to_v3()
+		basis = Basis(up.cross(side), up, -side).orthonormalized()
+	ship_view.transform = Transform3D(basis, pos.sub(origin).to_v3())
+	ship_view.visible = not (flying and player.first_person)
+	ship_view.show_repairs(sim.repaired)
+
+
+func _update_sky() -> void:
+	var up := player.up_vector()
+	var day := float(sim.planet.config.day_length_s)
+	var lit := day * float(sim.planet.config.day_fraction)
+	var t := fposmod(sim.clock, day)
+	var angle := PI * t / lit if t < lit else PI + PI * (t - lit) / (day - lit)
+	# The sun moves in one plane fixed to the planet, overhead at the crash site.
+	var zenith := sim.spawn_dir.to_v3()
+	var east := sim.spawn_dir.tangent().to_v3()
+	var sun := (east * cos(angle) + zenith * sin(angle) + zenith.cross(east) * 0.25).normalized()
+	var space := clampf(sim.planet.altitude(player.upos) / float(sim.planet.config.atmosphere_m), 0.0, 1.0)
+	var daylight := smoothstep(-0.1, 0.25, sun.dot(up))
+	_sun.look_at_from_position(Vector3.ZERO, -sun, zenith.cross(east).normalized())
+	_sun.light_color = Color(1.0, 0.55, 0.35).lerp(Color(1.0, 0.96, 0.90), smoothstep(0.0, 0.35, sun.dot(up)))
+	_sun.light_energy = maxf(1.35 * daylight, space)
+	_sun.visible = _sun.light_energy > 0.01
+	_env.ambient_light_color = Color(0.28, 0.38, 0.70).lerp(Color(0.55, 0.65, 0.80), daylight)
+	_env.ambient_light_energy = lerpf(1.3, 0.75, daylight)
+	_env.fog_density = 0.0008 * (1.0 - space) * (1.0 - space)
+	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
+	_sky.set_shader_parameter("up_dir", up)
+	_sky.set_shader_parameter("sun_dir", sun)
+	_sky.set_shader_parameter("space", smoothstep(0.25, 1.0, space))
+
+
+func _update_buildings() -> void:
+	while _buildings.size() < sim.buildings.size():
+		_buildings.append(_make_building(sim.buildings[_buildings.size()].kind))
+		add_child(_buildings.back())
+	for i in _buildings.size():
+		var pos: DVec3 = sim.buildings[i].pos
+		var up := pos.normalized().to_v3()
+		var side := pos.tangent().to_v3()
+		_buildings[i].transform = Transform3D(Basis(up.cross(side), up, -side).orthonormalized(),
+				pos.sub(origin).to_v3() + Vector3.ZERO)
+
+
+func _make_building(kind: String) -> Node3D:
+	var mat := LowPoly.material(2.0)
+	var node := Node3D.new()
+	var m := LowPoly.new()
+	var wood := Color(0.55, 0.36, 0.24)
+	var rock := Color(0.52, 0.50, 0.55)
+	match kind:
+		"campfire":
+			for i in 7:
+				m.blob(Vector3(cos(TAU * i / 7.0), 0.1, sin(TAU * i / 7.0)) * Vector3(0.7, 1, 0.7),
+						Vector3(0.22, 0.18, 0.22), rock, 5, 3)
+			m.tube(Vector3(0, 0.1, 0), Vector3(0.1, 1.1, 0), 0.35, 0.02, 6, Color(1.0, 0.55, 0.15, 0.0))
+			var light := OmniLight3D.new()
+			light.light_color = Color(1.0, 0.6, 0.25)
+			light.omni_range = 14.0
+			light.light_energy = 2.0
+			light.position.y = 1.2
+			node.add_child(light)
+		"workbench":
+			m.tube(Vector3(-0.9, 0.9, 0), Vector3(0.9, 0.9, 0), 0.25, 0.25, 4, wood)
+			for x: float in [-0.7, 0.7]:
+				m.tube(Vector3(x, -0.1, 0), Vector3(x, 0.8, 0), 0.14, 0.14, 4, wood.darkened(0.2))
+			m.blob(Vector3(0.3, 1.25, 0), Vector3(0.25, 0.14, 0.2), rock, 5, 3)
+		"smelter":
+			m.tube(Vector3(0, -0.2, 0), Vector3(0, 1.8, 0), 1.0, 0.55, 7, rock)
+			m.tube(Vector3(0, 1.8, 0), Vector3(0, 2.3, 0), 0.3, 0.3, 6, rock.darkened(0.3))
+			m.blob(Vector3(0, 0.5, -0.85), Vector3(0.35, 0.3, 0.2), Color(1.0, 0.45, 0.1, 0.0), 6, 3)
+		_:
+			m.tube(Vector3(0, 0.25, -0.9), Vector3(0, 0.25, 0.9), 0.55, 0.55, 4, wood)
+			m.blob(Vector3(0, 0.75, 0), Vector3(0.5, 0.2, 0.9), Color(0.75, 0.68, 0.35), 6, 3)
+	m.instance(mat, node)
+	return node

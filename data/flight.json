@@ -1,0 +1,12 @@
+{
+  "atmosphere_speed": 80,
+  "space_speed": 300,
+  "atmosphere_climb_speed": 32,
+  "space_climb_speed": 80,
+  "acceleration": 1.6,
+  "hover_clearance_m": 3.0,
+  "exit_max_height_m": 6.0,
+  "cell_thrust_s": 300,
+  "max_range_m": 3000,
+  "star_map_height_m": 2000
+}

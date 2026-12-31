@@ -1,0 +1,102 @@
+extends TestCase
+## Drives the real game scene with a scripted player.
+
+
+func _start() -> Node3D:
+	var game: Node3D = load("res://src/main.tscn").instantiate()
+	game.input_override = PlayerInput.new()
+	tree.root.add_child(game)
+	await frames(2)
+	# Wait for the ground under the player.
+	for i in 1200:
+		await tree.process_frame
+		if game.planet_view.is_settled():
+			break
+	await frames(30)
+	return game
+
+
+func _end(game: Node3D) -> void:
+	for i in 1200:
+		if game.planet_view.is_settled():
+			break
+		await tree.process_frame
+	game.queue_free()
+	await frames(2)
+
+
+func test_walk_stays_on_the_ground_and_rebases_origin() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var start := player.upos.copy()
+	check_near(game.sim.planet.altitude(start), 0.0, 1.5, "standing on spawn")
+	game.input_override.move = Vector2(0, 1)
+	game.input_override.sprint = true
+	await frames(300)
+	var walked := player.upos.distance_to(start)
+	check(walked > 20.0, "walked %f m" % walked)
+	check_near(game.sim.planet.altitude(player.upos), 0.0, 2.0, "still on the ground")
+	game._rebase(player.upos.copy())
+	await frames(10)
+	check(player.position.length() < 5.0, "origin follows the player")
+	check_near(game.sim.planet.altitude(player.upos), 0.0, 2.0, "on the ground after rebase")
+	await _end(game)
+
+
+func test_climb_the_orrun_and_stand_without_drift() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var creature: CreatureSim = game.sim.creature
+	var foot: DVec3 = game.creature_view.feet[0]
+	player.spawn(game.sim.planet.surface_point(foot.normalized(), 0.5), game.sim.ship_pos)
+	game._rebase(player.upos.copy())
+	await frames(5)
+	game.input_override.hold = true
+	for i in 1500:
+		await frames(1)
+		if player.mode == "ride":
+			break
+	check_eq(player.mode, "ride", "reached the back")
+	game.input_override.hold = false
+	await frames(30)
+	var local := player.ride_local
+	var world := player.upos.copy()
+	await frames(600)
+	check(player.ride_local.distance_to(local) < 0.01, "no drift on the back")
+	check(player.upos.distance_to(world) > 10.0 or creature.speed == 0.0, "carried by the Orrun")
+	check(game.sim.submit(1, {"type": "pick_pod"}), "pick a skyseed")
+	await _end(game)
+
+
+func test_board_fly_to_orbit_and_land() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	game.sim.submit(1, {"type": "debug_repair"})
+	player.spawn(game.sim.planet.surface_point(game.sim.ship_pos.normalized(), 0.5), game.sim.start_position())
+	await frames(5)
+	check(game.sim.submit(1, {"type": "board"}), "board")
+	game.input_override.jump = true
+	for i in 6000:
+		await frames(1)
+		if game.sim.players[1].reached_orbit:
+			break
+	check(game.sim.players[1].reached_orbit, "reached orbit")
+	game.input_override.jump = false
+	game.input_override.down = true
+	for i in 6000:
+		await frames(1)
+		if game.sim.planet.altitude(player.upos) <= 5.0:
+			break
+	check(game.sim.planet.altitude(player.upos) <= 5.0, "back near the ground")
+	await _end(game)
+
+
+func test_closing_while_chunks_build_does_not_hang() -> void:
+	var game: Node3D = load("res://src/main.tscn").instantiate()
+	game.input_override = PlayerInput.new()
+	tree.root.add_child(game)
+	await tree.process_frame
+	await tree.process_frame
+	check(not game.planet_view.is_settled(), "chunks are still building")
+	game.queue_free()
+	await frames(2)
