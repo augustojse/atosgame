@@ -76,6 +76,11 @@ Look for a herd of 4 animals near the camp and in one other region. Numbers are 
 Tame a wild animal and take a young one with you.
 - Does the search help you? What else must it find?
 
+## Weather (when you have time)
+
+Play for more than 5 minutes. The numbers are in `data/weather.json`.
+- Do rain and storms come too often? Do they look good?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.

@@ -26,6 +26,7 @@ var building: Building
 var skills: Skills
 var hoppers: HopperSim
 var wildlife: Wildlife
+var weather: Weather
 ## What a companion can search for.
 const SEEK_KINDS := ["ferrite", "bulbfruit"]
 var study: Study
@@ -72,6 +73,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
 	study = Study.new(GameData.load_json("study"))
 	hoppers.set_camp(start_position())
+	weather = Weather.new(GameData.load_json("weather"), planet)
 	wildlife = Wildlife.new(planet, GameData.load_json("wildlife"), regions)
 	study.data = study.data.duplicate(true)
 	study.data.species.merge(wildlife.journal())
@@ -482,6 +484,8 @@ func _harvest(id: int, p: Dictionary, item_id: String) -> bool:
 		event.emit(id, "You need a %s." % info.tool)
 		return false
 	var amount := int(skills.value(p, "yield", float(info.yield)))
+	if info.item in weather.season(clock).extra_yield:
+		amount += 1
 	if not _give(p, info.item, amount):
 		event.emit(id, "You cannot carry more %s." % info.item)
 		return false
@@ -642,8 +646,14 @@ func _remove(id: int, p: Dictionary) -> bool:
 	return false
 
 
+## The weather where a player is: "clear", "rain" or "storm".
+func weather_of(p: Dictionary) -> String:
+	return "clear" if p.in_ship else weather.kind(int(p.region), clock)
+
+
+## Nights and storms are cold away from a fire or a tent.
 func _is_warm(p: Dictionary) -> bool:
-	if p.in_ship or not is_night_at(p.pos):
+	if p.in_ship or (not is_night_at(p.pos) and weather_of(p) != "storm"):
 		return true
 	for b in buildings:
 		if (b.kind == "campfire" and b.pos.distance_to(p.pos) <= float(rules.campfire_warm_m)) \
@@ -949,7 +959,11 @@ func _tick_burr(dt: float) -> void:
 
 
 func _tick_player(id: int, p: Dictionary, dt: float) -> void:
-	_tick_need(p, "water", "water_grace", float(rules.water_drain_per_s), dt)
+	var thirst := float(weather.season(clock).water_drain)
+	if weather_of(p) != "clear":
+		# The rain goes into your mouth.
+		thirst *= float(weather.data.rain_water_drain)
+	_tick_need(p, "water", "water_grace", float(rules.water_drain_per_s) * thirst, dt)
 	_tick_need(p, "food", "food_grace", float(rules.food_drain_per_s), dt)
 	var starving: bool = p.water <= 0.0 or p.food <= 0.0
 	if starving and p.health > float(rules.needs_health_floor):

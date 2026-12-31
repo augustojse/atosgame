@@ -22,6 +22,7 @@ var creature_view := CreatureView.new()
 var fish_view := FishView.new()
 var hopper_view := HopperView.new()
 var wild_view := WildView.new()
+var rain_view := RainView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -121,6 +122,7 @@ func _ready() -> void:
 	add_child(hopper_view)
 	wild_view.sim = sim
 	add_child(wild_view)
+	add_child(rain_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -1131,8 +1133,17 @@ func _update_sky() -> void:
 	_env.fog_density = fog_density(sim.planet.altitude(player.upos), space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
 	var under := origin.add_v3(player.camera.global_position).length() < sim.planet.radius
-	_env.fog_sky_affect = 1.0 if under else 0.0
+	var mine: Dictionary = player.state()
+	var wet := 0.0 if player.mode == "ship" else sim.weather.strength(int(mine.region), sim.clock)
+	var storm := sim.weather_of(mine) == "storm"
+	var gloom := wet * (1.0 if storm else 0.5)
+	_sun.light_energy *= 1.0 - 0.7 * gloom
+	_env.fog_density *= 1.0 + 3.0 * gloom
+	_env.fog_light_color = _env.fog_light_color.lerp(Color(0.22, 0.27, 0.33) * maxf(daylight, 0.2), gloom)
+	_env.fog_sky_affect = 0.6 * gloom
+	rain_view.update(get_process_delta_time(), player.camera.global_position, up, 0.0 if under else wet, storm)
 	if under:
+		_env.fog_sky_affect = 1.0
 		_env.fog_density = UNDERWATER_FOG
 		_env.fog_light_color = Color(0.01, 0.05, 0.08).lerp(Color(0.05, 0.30, 0.38), daylight)
 	world_light.update(daylight, planet_view, player.upos, origin, sim.clock)
