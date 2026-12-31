@@ -65,7 +65,18 @@ last_updated: ""
 # Attribute fields: any key stats that could appear in another GDD
 #   (health, damage, drops, faction, etc.)
 
-entities: []
+entities:
+  - name: orrun
+    status: active
+    source: design/gdd/orrun-colossus.md
+    referenced_by:
+      - design/gdd/stage-1-first-world.md
+      - design/gdd/flora-and-fauna.md
+    shoulder_height_m: 30
+    length_m: 55
+    walk_speed_mps: 3
+    added: 2026-12-31
+    revised: ""
 
 # Example (remove when first real entry is added):
 #
@@ -94,7 +105,15 @@ entities: []
 # Attribute fields: value_gold, weight, stackable, category, and any stat
 #   modifiers that another system (e.g., economy, crafting) might reference.
 
-items: []
+items:
+  - name: skyseed
+    status: active
+    source: design/gdd/orrun-colossus.md
+    referenced_by:
+      - design/gdd/ship-and-launch.md
+    needed_for_launch: 3
+    added: 2026-12-31
+    revised: ""
 
 # Example:
 #
@@ -156,7 +175,16 @@ formulas: []
 #
 # Required fields: name, status, source, referenced_by, value, unit, added
 
-constants: []
+constants:
+  - name: teyra_radius
+    status: active
+    source: design/gdd/stage-1-first-world.md
+    referenced_by:
+      - design/gdd/ship-and-launch.md
+    value: 4000
+    unit: m
+    added: 2026-12-31
+    revised: ""
 
 # Example:
 #
