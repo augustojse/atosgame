@@ -6,6 +6,12 @@
 3. In the repository folder, run `/path/to/Godot_v4.8-stable_linux.x86_64 --path . --import` once.
 4. Run `/path/to/Godot_v4.8-stable_linux.x86_64 --path .`
 
+## Menu
+The game starts with a menu: continue, new game, host, join, settings and quit.
+Press Esc (or Start) in play to pause. The pause menu also makes and builds things.
+Settings: volume, look speed, reversed look, full screen.
+To skip the start menu, add `-- --no-menu` to the run command.
+
 ## Controls
 
 | Key | Action |
@@ -22,9 +28,23 @@
 | Backspace (hold 10 s) | Return to your camp if you are stuck |
 | F1 to F4 | Build: campfire, workbench, smelter, bed |
 | R | Repair the Lark |
-| V, H, Esc | Camera, help, release the mouse |
+| V, H, Esc | Camera, help, menu |
 | F9 | Debug: repair the Lark at once |
 | Ship: W A S D, Space, Ctrl | Fly, climb, descend |
+
+## Gamepad
+
+| Button | Action |
+|---|---|
+| Left stick, right stick | Move, look |
+| A, X | Jump or glide, gather or climb |
+| B, Y | Descend (ship), repair |
+| LB, RB | Drink, eat |
+| D-pad up, D-pad left | Fill the flask, remove a camp object |
+| Press left stick, press right stick | Sprint, camera |
+| Back, Start | Help, menu |
+
+No person tested the gamepad with real hardware yet.
 
 ## Co-op (early)
 - Host: add `-- --host` to the run command. The port is UDP 24565.
@@ -41,4 +61,4 @@ Co-op shares the world state. It does not draw the other players yet.
 - Close every other Godot program first. The command refuses to measure while one runs.
 
 ## Not in this build
-Beacons and map, swimming stamina, the Orrun neck ramp, ship fuel use, hull damage, sound.
+Beacons and map, swimming stamina, the Orrun neck ramp, ship fuel use, hull damage.

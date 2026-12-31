@@ -1,6 +1,7 @@
 extends Node3D
 ## Wires the game logic to the views, handles input, the floating origin and
-## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench, --new.
+## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench, --new,
+## --no-menu.
 
 const REBASE_DISTANCE := 500.0
 const FOG_DENSITY := 0.0008
@@ -8,6 +9,11 @@ const FOG_DENSITY := 0.0008
 const FOG_HEIGHT_M := 250.0
 const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
 const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bulbfruit", "glider"]
+## Right stick turn speed, in radians per second.
+const PAD_LOOK := 2.6
+
+## Set before the scene loads again, so that a new game starts without the menu.
+static var skip_menu := false
 
 var sim: GameSim
 var net := NetSession.new()
@@ -40,11 +46,23 @@ var _packs: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
 var _loading: Label
+var settings := Settings.new()
+var menu := GameMenu.new()
+var tutorial := Tutorial.new()
+## The last input came from a gamepad, so the screen names its buttons.
+var pad := false
+## Empty when this run must not change the settings file (tests and tools).
+var settings_path := ""
+var _was_at: DVec3
 
 
 func _ready() -> void:
 	var args := _user_args()
-	_setup_input()
+	Controls.setup()
+	var tool_run := input_override != null or args.has("shots") or args.has("bench")
+	if not tool_run and DisplayServer.get_name() != "headless":
+		settings_path = Settings.DEFAULT_PATH
+		settings.read(settings_path)
 	if input_override == null and not args.has("shots") and not args.has("bench") \
 			and not args.has("join"):
 		save_path = SaveGame.DEFAULT_PATH
@@ -88,7 +106,10 @@ func _ready() -> void:
 	add_child(soundscape)
 	_setup_elder()
 	_setup_loading()
-	if not args.has("new") and load_game():
+	_setup_menu()
+	var loaded := not args.has("new") and load_game()
+	menu.has_save = loaded
+	if loaded:
 		hud.show_message("Game loaded.")
 	else:
 		hud.show_message("The Lark is down on %s. Three systems are broken." % sim.planet.config.name)
@@ -99,7 +120,89 @@ func _ready() -> void:
 	elif args.has("bench"):
 		add_child(load("res://tools/bench.gd").new())
 	elif DisplayServer.get_name() != "headless":
+		if skip_menu or args.has("no-menu") or args.has("join") or args.has("host"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			menu.open("start")
+		skip_menu = false
+		_apply_settings()
+	if loaded or settings.values.taught or tool_run:
+		tutorial.step = Tutorial.STEPS.size()
+
+
+func _setup_menu() -> void:
+	menu.settings = settings
+	menu.recipes = sim.items.recipes
+	menu.buildings = sim.items.buildings
+	menu.chosen.connect(_on_menu)
+	menu.setting_changed.connect(func(key: String, value: Variant) -> void:
+		settings.put(key, value)
+		_apply_settings()
+		if settings_path != "":
+			settings.write(settings_path))
+	add_child(menu)
+
+
+func _apply_settings() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, settings.values.volume)))
+	if DisplayServer.get_name() == "headless":
+		return
+	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.values.fullscreen \
+			else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != want:
+		DisplayServer.window_set_mode(want)
+
+
+func _open_menu() -> void:
+	menu.open("pause")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _close_menu() -> void:
+	menu.close()
+	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_menu(command: String, argument: String) -> void:
+	match command:
+		"resume":
+			_close_menu()
+		"new":
+			DirAccess.remove_absolute(save_path)
+			save_path = ""
+			skip_menu = true
+			get_tree().reload_current_scene()
+		"host":
+			var err := net.host()
+			if err != OK:
+				hud.show_message("Cannot host: %s" % error_string(err))
+			else:
+				hud.show_message("Co-op is open. Others can join your computer.")
+			_close_menu()
+		"join":
+			var err := net.join(argument.strip_edges())
+			if err != OK:
+				hud.show_message("Cannot join: %s" % error_string(err))
+			else:
+				# The host's world is not this computer's save.
+				save_path = ""
+				tutorial.step = Tutorial.STEPS.size()
+				# The screen reads this player before the next physics step.
+				sim.add_player(net.local_id())
+			_close_menu()
+		"craft":
+			net.request({"type": "craft", "recipe": argument})
+			_close_menu()
+		"build":
+			net.request({"type": "build", "kind": argument})
+			_close_menu()
+		"return":
+			net.request({"type": "return_to_ship"})
+			_close_menu()
+		"quit":
+			save_game()
+			get_tree().quit()
 
 
 func save_game() -> void:
@@ -144,24 +247,6 @@ func _user_args() -> Dictionary:
 	return out
 
 
-func _setup_input() -> void:
-	var keys := {
-		"left": KEY_A, "right": KEY_D, "forward": KEY_W, "back": KEY_S, "jump": KEY_SPACE,
-		"down": KEY_CTRL, "sprint": KEY_SHIFT, "use": KEY_E, "drink": KEY_Q, "eat": KEY_F,
-		"fill": KEY_C, "repair": KEY_R, "camera": KEY_V, "help": KEY_H, "mouse": KEY_ESCAPE,
-		"debug_repair": KEY_F9, "save": KEY_F5, "sound": KEY_M,
-		"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5, "craft_5": KEY_6, "remove": KEY_X, "return": KEY_BACKSPACE,
-		"build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
-	}
-	for action in keys:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		var event := InputEventKey.new()
-		event.physical_keycode = keys[action]
-		InputMap.action_add_event(action, event)
-
-
 func _setup_sky() -> void:
 	_sky.shader = preload("res://src/view/shaders/sky.gdshader")
 	var sky := Sky.new()
@@ -191,7 +276,25 @@ func _setup_sky() -> void:
 	add_child(_fill)
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		pad = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") or (menu.is_open() and event.is_action_pressed("ui_cancel")):
+		if not menu.is_open():
+			_open_menu()
+		elif event.is_action_pressed("pause") and menu.page == "pause":
+			_close_menu()
+		else:
+			menu.back()
+		get_viewport().set_input_as_handled()
+		return
+	if menu.is_open():
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mouse += event.relative * 0.0025
 	elif event is InputEventMouseButton and event.pressed:
@@ -200,8 +303,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _read_input() -> PlayerInput:
 	var input := PlayerInput.new()
+	if menu.is_open():
+		_mouse = Vector2.ZERO
+		return input
 	input.move = Input.get_vector("left", "right", "back", "forward")
-	input.look = _mouse
+	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	input.look = (_mouse + stick * PAD_LOOK * get_physics_process_delta_time()) \
+			* float(settings.values.look_speed)
+	if settings.values.invert_y:
+		input.look.y = -input.look.y
 	_mouse = Vector2.ZERO
 	input.jump = Input.is_action_pressed("jump")
 	input.jump_pressed = Input.is_action_just_pressed("jump")
@@ -219,12 +329,15 @@ func _physics_process(dt: float) -> void:
 	if not sim.players.has(id):
 		sim.add_player(id)
 	var input := input_override if input_override != null else _read_input()
-	player.step(dt, input)
-	if not net.is_client():
-		sim.tick(dt)
-	_context(input)
-	_hotkeys()
-	_hold_to_return(dt)
+	# The menu stops a game for one player. A co-op world goes on.
+	if not menu.is_open() or net.active:
+		player.step(dt, input)
+		if not net.is_client():
+			sim.tick(dt)
+		_context(input)
+		_hotkeys()
+		_hold_to_return(dt)
+		_teach(input)
 	_autosave += dt
 	if _autosave > 30.0:
 		_autosave = 0.0
@@ -235,6 +348,19 @@ func _physics_process(dt: float) -> void:
 		_rebase(player.upos.copy())
 	creature_view.update(dt, origin, player.upos)
 	FrameLog.time("physics ms", mark)
+
+
+func _teach(input: PlayerInput) -> void:
+	if tutorial.is_done():
+		return
+	var p := player.state()
+	var walked := 0.0 if _was_at == null or input.move == Vector2.ZERO else player.upos.distance_to(_was_at)
+	_was_at = player.upos.copy()
+	tutorial.watch(minf(walked, 1.0), input.look.length(), input.jump_pressed,
+			not p.inventory.is_empty(), p.inventory.get("cutter", 0) > 0)
+	if tutorial.is_done() and settings_path != "":
+		settings.put("taught", true)
+		settings.write(settings_path)
 
 
 func _process(dt: float) -> void:
@@ -254,7 +380,8 @@ func _process(dt: float) -> void:
 	_update_landmarks()
 	_update_loading()
 	soundscape.update(dt, origin)
-	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length())
+	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length(), pad,
+			"" if menu.is_open() else tutorial.text(pad))
 	FrameLog.time("process ms", frame_mark)
 	FrameLog.end_frame()
 
@@ -275,38 +402,40 @@ func _context(input: PlayerInput) -> void:
 	var p := player.state()
 	var reach := float(sim.rules.reach_m)
 	var action := {}
+	var use := Controls.label("use", pad)
+	var repair := Controls.label("repair", pad)
 	prompt = ""
 	if player.mode == "ship":
 		if sim.planet.altitude(player.upos) <= float(sim.flight_config.exit_max_height_m):
-			prompt = "E: leave the Lark"
+			prompt = "%s: leave the Lark" % use
 			action = {"type": "leave"}
 	elif player.mode == "ride":
 		if sim.ripe_pods() > 0 and p.inventory.get("skyseed", 0) < 3:
-			prompt = "E: pick a skyseed pod"
+			prompt = "%s: pick a skyseed pod" % use
 			action = {"type": "pick_pod"}
 	elif player.mode == "walk":
 		var node := planet_view.nearest_node(player.upos, reach)
 		var near_ship := player.upos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
 		if creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
-			prompt = "Hold E: climb the %s" % sim.creature_config.name
+			prompt = "Hold %s: climb the %s" % [use, sim.creature_config.name]
 		elif sim.pack_near(player.upos) >= 0:
-			prompt = "E: take your pack"
+			prompt = "%s: take your pack" % use
 			action = {"type": "take_pack"}
 		elif sim.skitters.pack.any(func(s: Dictionary) -> bool:
 				return s.pos.distance_to(player.upos) <= float(sim.skitters.config.push_range_m)) \
 				and p.inventory.get("cutter", 0) > 0:
-			prompt = "E: push the skitters away"
+			prompt = "%s: push the skitters away" % use
 			action = {"type": "push"}
 		elif not node.is_empty():
-			prompt = "E: gather %s" % node.kind
+			prompt = "%s: gather %s" % [use, node.kind]
 			action = {"type": "harvest", "id": node.id}
 		elif near_ship and sim.repaired.size() == sim.items.repairs.size():
-			prompt = "E: board the Lark"
+			prompt = "%s: board the Lark" % use
 			action = {"type": "board"}
 		elif near_ship:
-			prompt = "R: repair the Lark"
+			prompt = "%s: repair the Lark" % repair
 		elif sim.planet.near_water(player.upos.normalized(), reach):
-			prompt = "Q: drink   C: fill flask"
+			prompt = "%s: drink   %s: fill flask" % [Controls.label("drink", pad), Controls.label("fill", pad)]
 	if input.use_pressed and not action.is_empty():
 		net.request(action)
 		if action.type == "leave" and not player.state().in_ship:
@@ -349,8 +478,6 @@ func _hotkeys() -> void:
 		player.first_person = not player.first_person
 	if _just("help"):
 		hud.toggle_help()
-	if _just("mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## Hold Backspace when stuck. The wait stops it from being a shortcut.
