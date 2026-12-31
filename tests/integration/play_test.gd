@@ -63,6 +63,58 @@ func test_the_player_can_jump_from_the_ground_and_while_walking() -> void:
 	await _end(game)
 
 
+func test_a_new_player_stays_in_front_of_the_ship() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var drift := player.upos.distance_to(game.sim.start_position())
+	check(drift < 2.0, "the player moved %f m without input" % drift)
+	await frames(2)
+	var view: Transform3D = player.camera.global_transform.affine_inverse()
+	var near: float = -(view * player.position).z
+	var ship: float = -(view * game.ship_view.position).z
+	check(ship - near > 6.0, "player %f m and ship %f m from the camera" % [near, ship])
+	await _end(game)
+
+
+func test_walking_on_a_slope_keeps_the_floor() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var sim: GameSim = game.sim
+	var spot := _slope_near(sim)
+	check(spot != null, "found a slope")
+	player.spawn(sim.planet.surface_point(spot.normalized(), 0.3), sim.ship_pos)
+	game._rebase(player.upos.copy())
+	await _settle(game)
+	await frames(60)
+	var off := 0
+	var total := 0
+	for move: Vector2 in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
+		game.input_override.move = move
+		for i in 90:
+			await frames(1)
+			total += 1
+			off += 0 if player.is_grounded() else 1
+	check(off * 20 < total, "off the floor in %d of %d frames" % [off, total])
+	await _end(game)
+
+
+## A dry place where the ground rises 1 to 2 m in 3 m.
+func _slope_near(sim: GameSim) -> DVec3:
+	var side := sim.ship_pos.tangent()
+	var other := sim.ship_pos.normalized().cross(side)
+	for ring in range(2, 60):
+		for k in 16:
+			var a := TAU * k / 16.0
+			var d := sim.ship_pos.add(side.scaled(cos(a) * ring * 25.0)) \
+					.add(other.scaled(sin(a) * ring * 25.0)).normalized()
+			var h := sim.planet.height(d)
+			var ahead := d.add(d.tangent().scaled(3.0 / sim.planet.radius)).normalized()
+			var rise := absf(sim.planet.height(ahead) - h)
+			if h > 3.0 and rise > 1.0 and rise < 2.0:
+				return sim.planet.surface_point(d)
+	return null
+
+
 func test_climb_the_orrun_and_stand_without_drift() -> void:
 	var game := await _start()
 	var player: Player = game.player

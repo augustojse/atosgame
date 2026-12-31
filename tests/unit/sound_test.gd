@@ -62,7 +62,6 @@ func test_the_game_plays_sounds_and_can_be_muted() -> void:
 	game.input_override.move = Vector2(0, 1)
 	await frames(120)
 	await tree.process_frame
-	print("DBG ", game.player.mode, " ", game.player.walk_phase(), " ", game.player.is_on_floor(), " ", game.player.velocity.length(), " ", game.player.upos.distance_to(game.sim.ship_pos))
 	check(sound.played.has("step"), "footsteps: %s" % [sound.played])
 	sound.cycle_mode()
 	check_eq(sound.cycle_mode(), "Sound off.", "second press")
