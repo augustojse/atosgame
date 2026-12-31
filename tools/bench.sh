@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # One command for the performance report: the benchmark route, then the fixed
 # screenshots. It records the state of the computer, because that changes results.
-# Usage: bash tools/bench.sh [--gpu N] [--out DIR] [--minutes M] [--no-shots]
+# Usage: bash tools/bench.sh [--gpu N] [--out DIR] [--minutes M] [--no-shots] [--allow-busy]
 #   --gpu N      graphics card number for Godot (ajse-nitrok: 1 is the GTX 1650)
 #   --minutes M  length of the long run scene (default 1; the hitch target uses 10)
+#   --allow-busy measure even if another Godot runs; the report says so
 # GODOT can name the Godot 4.8 program. Do not use the computer during the run.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
-gpu=() out="" route=60 shots=1
+gpu=() out="" route=60 shots=1 allow_busy=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --gpu) gpu=(--gpu-index "$2"); shift 2 ;;
     --out) out=$2; shift 2 ;;
     --minutes) route=$(awk -v m="$2" 'BEGIN { printf "%d", m * 60 }'); shift 2 ;;
     --no-shots) shots=0; shift ;;
+    --allow-busy) allow_busy=1; shift ;;
     *) echo "bench: unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -24,6 +26,14 @@ if [ -z "$godot" ]; then
   godot=$(find "$repo/.." -maxdepth 2 -type f -name 'Godot_v4.8*linux.x86_64' 2>/dev/null | head -n1)
 fi
 [ -n "$godot" ] || { echo "bench: Godot not found. Set GODOT=/path/to/godot" >&2; exit 2; }
+
+# A second Godot process takes processor and graphics time and spoils the numbers.
+godots() { pgrep -ci '^godot' || true; }
+other=$(godots)
+if [ "$other" -gt 0 ] && [ "$allow_busy" = 0 ]; then
+  echo "bench: $other other Godot process(es) run. Close them, or use --allow-busy." >&2
+  exit 3
+fi
 
 # A shell that did not start in the desktop session still needs the display.
 if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
@@ -55,10 +65,21 @@ BENCH_SHADER_CACHE=no
 [ -d "$cache" ] && BENCH_SHADER_CACHE=yes
 export BENCH_CPU_BUSY BENCH_RAM_AVAILABLE_MB BENCH_COMMIT BENCH_SHADER_CACHE
 
-rm -f "$out/report.md" "$out/report.json"
-"$godot" --path "$repo" --resolution 1920x1080 "${gpu[@]}" -- --bench="$out" --route="$route" 2>&1 |
+rm -f "$out/report.md" "$out/report.json" "$out/other-godot"
+# Watch during the run for a Godot that starts later.
+(while sleep 2; do [ "$(godots)" -le 1 ] || touch "$out/other-godot"; done) &
+watcher=$!
+trap 'kill "$watcher" 2>/dev/null || true' EXIT
+# Fullscreen, because a desktop window loses height to its title bar.
+"$godot" --path "$repo" --fullscreen --resolution 1920x1080 "${gpu[@]}" -- --bench="$out" --route="$route" 2>&1 |
   tee "$out/run.log"
 [ -s "$out/report.md" ] || { echo "bench: no report was written, see $out/run.log" >&2; exit 1; }
+kill "$watcher" 2>/dev/null || true
+if [ "$other" -gt 0 ] || [ -f "$out/other-godot" ]; then
+  sed -i '1a\\n**Warning: another Godot process ran during this measurement. Do not use these numbers.**' "$out/report.md"
+  echo "bench: another Godot process ran; the report is marked" >&2
+  rm -f "$out/other-godot"
+fi
 
 if [ "$shots" = 1 ]; then
   "$godot" --path "$repo" --resolution 1280x720 "${gpu[@]}" -- --shots="$out/shots" 2>&1 |
