@@ -19,6 +19,7 @@ var prompt := ""
 var input_override: PlayerInput
 
 var _sun := DirectionalLight3D.new()
+var _moon := DirectionalLight3D.new()
 var _env := Environment.new()
 var _sky := ShaderMaterial.new()
 var _mouse := Vector2.ZERO
@@ -31,7 +32,7 @@ var _elder := Node3D.new()
 var _packs: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
-var _loading := Label.new()
+var _loading: Label
 
 
 func _ready() -> void:
@@ -169,6 +170,8 @@ func _setup_sky() -> void:
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 220.0
 	add_child(_sun)
+	_moon.light_color = Color(0.80, 0.84, 0.92)
+	add_child(_moon)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -328,6 +331,7 @@ func _hold_to_return(dt: float) -> void:
 func _setup_loading() -> void:
 	if input_override != null or DisplayServer.get_name() == "headless":
 		return
+	_loading = Label.new()
 	var cover := ColorRect.new()
 	cover.color = Color(0.02, 0.03, 0.07)
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -343,12 +347,12 @@ func _setup_loading() -> void:
 
 
 func _update_loading() -> void:
-	if not _loading.is_inside_tree():
+	if _loading == null:
 		return
 	_loading.text = "Landing on %s..." % sim.planet.config.name
 	if Engine.get_process_frames() > 5 and planet_view.is_settled():
 		_loading.get_parent().get_parent().queue_free()
-		_loading = Label.new()
+		_loading = null
 
 
 func _setup_elder() -> void:
@@ -446,22 +450,22 @@ func _update_ship() -> void:
 
 func _update_sky() -> void:
 	var up := player.up_vector()
-	var day := float(sim.planet.config.day_length_s)
-	var lit := day * float(sim.planet.config.day_fraction)
-	var t := fposmod(sim.clock, day)
-	var angle := PI * t / lit if t < lit else PI + PI * (t - lit) / (day - lit)
-	# The sun moves in one plane fixed to the planet, overhead at the crash site.
 	var zenith := sim.spawn_dir.to_v3()
 	var east := sim.spawn_dir.tangent().to_v3()
-	var sun := (east * cos(angle) + zenith * sin(angle) + zenith.cross(east) * 0.25).normalized()
+	var sun := sim.sun_direction()
 	var space := clampf(sim.planet.altitude(player.upos) / float(sim.planet.config.atmosphere_m), 0.0, 1.0)
 	var daylight := smoothstep(-0.1, 0.25, sun.dot(up))
 	_sun.look_at_from_position(Vector3.ZERO, -sun, zenith.cross(east).normalized())
 	_sun.light_color = Color(1.0, 0.55, 0.35).lerp(Color(1.0, 0.96, 0.90), smoothstep(0.0, 0.35, sun.dot(up)))
-	_sun.light_energy = maxf(1.35 * daylight, space)
+	_sun.light_energy = maxf(1.1 * daylight, space)
 	_sun.visible = _sun.light_energy > 0.01
-	_env.ambient_light_color = Color(0.40, 0.48, 0.80).lerp(Color(0.55, 0.65, 0.80), daylight)
-	_env.ambient_light_energy = lerpf(1.55, 0.75, daylight)
+	# The neighbour world reflects a little light at night, from a low angle.
+	var moon := (up + up.cross(zenith.cross(east)).normalized() * 0.9).normalized()
+	_moon.look_at_from_position(Vector3.ZERO, -moon, zenith.cross(east).normalized())
+	_moon.light_energy = 0.45 * (1.0 - daylight) * (1.0 - space)
+	_moon.visible = _moon.light_energy > 0.01
+	_env.ambient_light_color = Color(0.34, 0.38, 0.52).lerp(Color(0.55, 0.65, 0.80), daylight)
+	_env.ambient_light_energy = lerpf(0.9, 0.75, daylight)
 	_env.fog_density = 0.0008 * (1.0 - space) * (1.0 - space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
 	_sky.set_shader_parameter("up_dir", up)
