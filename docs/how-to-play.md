@@ -118,6 +118,13 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 - Press Tab to change what it searches for, or to send it home.
 - You have one companion at a time.
 
+## Weather and seasons
+
+- Each region has its own weather: clear, rain or storm. It changes every 4 minutes. A new world starts clear.
+- In rain or storm, you get thirsty more slowly.
+- In a storm, you are cold. Cold makes stamina come back more slowly. Stand near a campfire or a tent.
+- A season lasts 3 game days (90 minutes): calm, bloom (plants give 1 more) and dry (you get thirsty faster).
+
 ## Water
 
 1. Swim into deep water.

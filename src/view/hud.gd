@@ -117,6 +117,14 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 			"night" if sim.is_night_at(p.pos) else "day", roundi(alt)]
 	if p.cold:
 		lines += "   cold"
+	var season: Dictionary = sim.weather.season(sim.clock)
+	if season.name != "calm":
+		lines += "\n%s season. %s" % [String(season.name).capitalize(), season.note]
+	match sim.weather_of(p):
+		"rain":
+			lines += "\nRain."
+		"storm":
+			lines += "\nStorm. A fire or a tent keeps you warm."
 	if p.in_ship:
 		lines += "   speed %d m/s" % roundi(speed)
 	if sim.creature.warning_left > 0.0:

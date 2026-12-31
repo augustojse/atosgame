@@ -1,0 +1,10 @@
+{
+  "period_s": 240, "ramp_s": 20, "rain_chance": 0.25, "storm_chance": 0.12,
+  "rain_water_drain": 0.25,
+  "season_days": 3,
+  "seasons": [
+    {"name": "calm", "note": "", "water_drain": 1.0, "extra_yield": []},
+    {"name": "bloom", "note": "Plants give more.", "water_drain": 1.0, "extra_yield": ["fiber", "bulbfruit", "glowsap"]},
+    {"name": "dry", "note": "You get thirsty faster.", "water_drain": 1.6, "extra_yield": []}
+  ]
+}
