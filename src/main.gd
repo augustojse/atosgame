@@ -28,6 +28,7 @@ var hopper_view := HopperView.new()
 var wild_view := WildView.new()
 var rain_view := RainView.new()
 var village_view := VillageView.new()
+var wreck_view := WreckView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -142,6 +143,8 @@ func _ready() -> void:
 	add_child(rain_view)
 	village_view.setup(sim.village, origin)
 	add_child(village_view)
+	wreck_view.setup(sim, origin)
+	add_child(wreck_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -425,6 +428,10 @@ func _task_rows() -> Array:
 			var task := sim.village.task(p, i)
 			rows.append("   %s, the %s: %s" % [who.name, who.job,
 					"nothing more" if task.is_empty() else "wants " + Village.list(task.want)])
+		rows.append("")
+	if sim.wreck.centre != null:
+		rows.append("A wrecked cargo ship: a red light, %s. %d of %d crates opened." % [
+				place_from_here(sim.wreck.centre), p.looted.size(), sim.wreck.crates.size()])
 		rows.append("")
 	rows.append("The survey beacons: %d of %d read." % [p.logs.size(), sim.story.places.size()])
 	if next >= 0:
@@ -756,6 +763,7 @@ func _physics_process(dt: float) -> void:
 	hopper_view.update(dt, origin)
 	wild_view.update(dt, origin)
 	village_view.update(origin)
+	wreck_view.update(dt, origin, net.local_id())
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
 
@@ -865,12 +873,19 @@ func _context(input: PlayerInput) -> void:
 				* (2.0 if sim.study.watched(p, "skitter") else 1.0)
 		var survey := sim.story.near(player.upos)
 		var person := sim.village.near(player.upos)
+		var crate := sim.wreck.near(player.upos)
 		if survey >= 0 and not p.mounted:
 			prompt = "%s: read the survey beacon" % use
 			action = {"type": "read", "beacon": survey}
 		elif p.mounted:
 			prompt = "%s: get off" % use
 			action = {"type": "dismount"}
+		elif sim.wreck.in_strike(player.upos, sim.clock):
+			prompt = "%s: strike the guard" % use
+			action = {"type": "strike"}
+		elif crate >= 0 and not sim.has_looted(p, crate):
+			prompt = "%s: open the crate" % use
+			action = {"type": "loot", "crate": crate}
 		elif person >= 0:
 			prompt = "%s: talk to %s" % [use, sim.village.data.people[person].name]
 			action = {"type": "talk", "person": person}

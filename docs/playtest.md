@@ -91,6 +91,11 @@ Fly to Vesh and walk for a few minutes.
 Do one task in Greenhold. The words are in `data/village.json`.
 - Do the people feel alive? What must they do or say?
 
+## The wreck (when you have a cutter)
+
+Beat the guard and open the crates. The numbers are in `data/wreck.json`.
+- Is the fight fun? Is it too easy or too hard?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.
