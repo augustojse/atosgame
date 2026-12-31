@@ -20,6 +20,8 @@
   "shake_drain_per_s": 15,
   "alarm_s": 60,
   "pods": 5,
+  "task": {"cut_z": 14.0, "calm_z": -16.0, "spot_m": 4.0, "seconds": 15.0,
+    "cut_stress_per_s": 25.0, "skyseeds": 3, "xp": 200},
   "step_length_m": 7.0,
   "step_time_s": 1.2
 }

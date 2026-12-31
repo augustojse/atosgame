@@ -23,6 +23,8 @@ var _head := Node3D.new()
 var _tail: Array[Node3D] = []
 var _plates: Array[Node3D] = []
 var _pods: Array[Node3D] = []
+var _burr := Node3D.new()
+var _calm := Node3D.new()
 var _time := 0.0
 
 
@@ -101,6 +103,7 @@ func _build_body(mat: Material) -> void:
 			m.blob(at, Vector3(0.9, 0.35, 0.9), Color(0.30, 0.62, 0.34), 6, 3)
 	m.instance(mat, _body)
 
+	_build_task(mat)
 	for i in int(creature.config.pods):
 		var pod := Node3D.new()
 		var pm := LowPoly.new()
@@ -148,6 +151,26 @@ func _build_body(mat: Material) -> void:
 		_tail.append(bone)
 		parent = bone
 		at = Vector3(0, -1.0, 6.5)
+
+
+## The burr near the tail and the soft moss near the head, where two players work.
+func _build_task(mat: Material) -> void:
+	var task: Dictionary = creature.config.task
+	var burr := LowPoly.new()
+	for i in 9:
+		var dir := Vector3(cos(TAU * i / 9.0), 0.9 if i % 2 == 0 else 0.3, sin(TAU * i / 9.0)).normalized()
+		burr.tube(Vector3(0, 0.5, 0), Vector3(0, 0.5, 0) + dir * 2.2, 0.35, 0.02, 4, Color(0.75, 0.18, 0.28))
+	burr.blob(Vector3(0, 0.6, 0), Vector3(0.9, 0.7, 0.9), Color(0.35, 0.08, 0.20))
+	burr.instance(mat, _burr)
+	_burr.position = _top(0.0, float(task.cut_z))
+	_body.add_child(_burr)
+	var calm := LowPoly.new()
+	for i in 7:
+		calm.blob(Vector3(cos(TAU * i / 7.0) * 1.6, 0.1, sin(TAU * i / 7.0) * 1.6),
+				Vector3(0.35, 0.2, 0.35), Color(0.45, 0.95, 0.85, 0.05), 5, 3)
+	calm.instance(mat, _calm)
+	_calm.position = _top(0.0, float(task.calm_z))
+	_body.add_child(_calm)
 
 
 func _quad(m: LowPoly, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, inside: Vector3) -> void:
@@ -224,6 +247,8 @@ func update(dt: float, origin: DVec3, look_target: DVec3) -> void:
 	var raised := creature.warning_left > 0.0 or creature.shake_left > 0.0
 	for plate in _plates:
 		plate.scale = plate.scale.lerp(Vector3(1, 2.2 if raised else 1.0, 1), minf(1.0, dt * 6.0))
+	_burr.visible = sim.has_burr()
+	_calm.visible = sim.has_burr()
 	for i in _pods.size():
 		_pods[i].visible = sim.pods_ready[i] <= sim.clock
 

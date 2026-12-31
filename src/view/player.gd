@@ -168,7 +168,8 @@ func step(dt: float, input: PlayerInput) -> void:
 		mode = "ship"
 		ship_velocity = Vector3.ZERO
 	sim.report_motion(net.local_id(), upos.copy(), p.sprinting, mode == "climb", mode == "ride",
-			heading if velocity.length() < 0.5 else _model.basis * Vector3.FORWARD, gliding)
+			heading if velocity.length() < 0.5 else _model.basis * Vector3.FORWARD, gliding,
+			mode == "ride" and input.hold)
 
 
 func _look(input: PlayerInput) -> void:

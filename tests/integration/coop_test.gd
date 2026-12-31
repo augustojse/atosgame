@@ -216,11 +216,34 @@ func test_an_old_place_from_a_client_does_not_undo_a_move() -> void:
 	sim.players[id].warps += 1
 	# The client has not heard yet and still sends its old place.
 	var p: Dictionary = client.sim.players[id]
-	client._server_motion.rpc_id(1, p.pos.to_array(), false, false, false, p.face, false, p.warps)
+	client._server_motion.rpc_id(1, p.pos.to_array(), false, false, false, p.face, false, p.warps, false)
 	await _wait(0.2)
 	check(sim.players[id].pos.distance_to(there) < 1.0, "the move stays")
 	await _wait(1.0)
 	check(client.sim.players[id].pos.distance_to(there) < 1.0, "the client goes there")
+	for net: NetSession in [client, host]:
+		net.close()
+		net.get_parent().queue_free()
+	await frames(2)
+
+
+func test_a_joined_player_sees_the_messages_of_the_host() -> void:
+	var host := _peer("Msg0")
+	check_eq(host.host(PORT + 3), OK, "host")
+	host.sim.add_player(1)
+	var client := _peer("Msg1")
+	client.join("127.0.0.1", PORT + 3)
+	client.sim.add_player(client.local_id())
+	var got: Array = []
+	client.sim.event.connect(func(id: int, text: String) -> void:
+		if id == client.local_id():
+			got.append(text))
+	await _wait(1.0)
+	host.sim.event.emit(client.local_id(), "for the joiner")
+	host.sim.event.emit(1, "for the host")
+	await _wait(0.5)
+	check(got.has("for the joiner"), "got %s" % [got])
+	check(not got.has("for the host"), "only their own")
 	for net: NetSession in [client, host]:
 		net.close()
 		net.get_parent().queue_free()

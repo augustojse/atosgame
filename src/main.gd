@@ -475,7 +475,16 @@ func _context(input: PlayerInput) -> void:
 			prompt = "%s: leave the Lark" % use
 			action = {"type": "leave"}
 	elif player.mode == "ride":
-		if sim.ripe_pods() > 0 and p.inventory.get("skyseed", 0) < 3:
+		var spot := sim.burr_spot(net.local_id())
+		if spot != "":
+			var done := int(100.0 * sim.burr_progress / float(sim.creature_config.task.seconds))
+			if spot == "cut" and p.inventory.get("cutter", 0) == 0:
+				prompt = "A thorn burr. You need a cutter."
+			elif spot == "cut":
+				prompt = "Hold %s: cut the burr. A friend calms the head. %d%%" % [use, done]
+			else:
+				prompt = "Hold %s: calm the head. A friend cuts the burr. %d%%" % [use, done]
+		elif sim.ripe_pods() > 0 and p.inventory.get("skyseed", 0) < 3:
 			prompt = "%s: pick a skyseed pod" % use
 			action = {"type": "pick_pod"}
 	elif player.mode == "walk":
