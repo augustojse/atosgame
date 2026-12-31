@@ -56,7 +56,7 @@ a wide shallow basin (Lantern Fen), and cliffs with one deep canyon (Highlands).
 
 | Action | Value |
 |---|---|
-| Walk / sprint | 4 m/s / 7 m/s |
+| Walk / sprint | 3 m/s / 7 m/s |
 | Jump height | 1.2 m |
 | Climb (marked surfaces and creature hide) | 1.5 m/s |
 | Swim | 2.5 m/s |
@@ -90,7 +90,7 @@ The player stands correctly on a moving surface (creature back, ship floor).
 `curve_drop(d) = d² / (2 × R)` is the horizon drop at distance `d` on radius `R`.
 With R = 4,000 m and d = 400 m, the drop is 20 m. A 30 m Orrun stays visible from the ridge.
 
-`walk_time = 2 × π × R / walk_speed` = 6,283 s (about 105 min) around the planet.
+`walk_time = 2 × π × R / walk_speed` = 8,378 s (about 140 min) around the planet.
 
 ## Edge Cases
 

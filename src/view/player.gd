@@ -77,7 +77,9 @@ func spawn(pos: DVec3, face: DVec3) -> void:
 	velocity = Vector3.ZERO
 	var up := up_vector()
 	var want := face.sub(upos).to_v3()
-	heading = (want - up * want.dot(up)).normalized()
+	var flat := want - up * want.dot(up)
+	# Without a direction, for example at the target itself, face any way.
+	heading = flat.normalized() if flat.length() > 0.01 else upos.tangent().to_v3()
 	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
 	# Stand up at once. A paused game takes no step that would do it.
 	if is_inside_tree():
@@ -224,7 +226,7 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	_stand_on_terrain(standing and not jumping and not swimming)
 	if not standing and (_on_ground or is_on_floor()) and _fall_speed > float(rules.safe_fall_speed):
 		net.request({"type": "fall", "speed": _fall_speed})
-	_walk_phase += flat.length() * dt * 2.2
+	_walk_phase += flat.length() * dt * PlayerModel.phase_per_meter(p.sprinting)
 	_pose(up, heading if flat.length() < 0.3 else flat.normalized(), dt)
 	if input.hold and p.stamina > 5.0:
 		_try_climb()
@@ -311,7 +313,7 @@ func _ride(dt: float, input: PlayerInput, p: Dictionary) -> void:
 		_fall_off()
 		return
 	_ride_speed = Vector2(wish.x, wish.z).length() * speed
-	_walk_phase += _ride_speed * dt * 2.2
+	_walk_phase += _ride_speed * dt * PlayerModel.phase_per_meter(p.sprinting)
 	var face := basis * Vector3(wish.x, 0, wish.z)
 	_place(basis.y, heading if face.length() < 0.1 else face.normalized(), dt)
 
