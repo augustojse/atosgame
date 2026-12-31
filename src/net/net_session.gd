@@ -126,7 +126,7 @@ func _process(dt: float) -> void:
 	elif sim.players.has(local_id()):
 		var p: Dictionary = sim.players[local_id()]
 		_server_motion.rpc_id(1, p.pos.to_array(), p.sprinting, p.climbing, p.riding, p.face,
-				p.gliding)
+				p.gliding, p.warps)
 
 
 func _connected() -> bool:
@@ -149,9 +149,13 @@ func _server_action(action: Dictionary) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _server_motion(pos: PackedFloat64Array, sprinting: bool, climbing: bool, riding: bool,
-		face: Vector3, gliding: bool) -> void:
-	if multiplayer.is_server() and pos.size() == 3:
-		sim.report_motion(multiplayer.get_remote_sender_id(), DVec3.from_array(pos),
+		face: Vector3, gliding: bool, warps: int) -> void:
+	if not multiplayer.is_server() or pos.size() != 3:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	# A place sent before the client heard that it was moved would move it back.
+	if sim.players.has(id) and warps == sim.players[id].warps:
+		sim.report_motion(id, DVec3.from_array(pos),
 				sprinting, climbing, riding, face, gliding)
 
 
