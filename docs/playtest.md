@@ -71,6 +71,11 @@ Make friends with the ridgehoppers and ride one. Speed and jump height are in `d
 Look for a herd of 4 animals near the camp and in one other region. Numbers are in `data/wildlife.json`.
 - Do the shapes look good? Do you want more animals at one time?
 
+## Companion (when you have time)
+
+Tame a wild animal and take a young one with you.
+- Does the search help you? What else must it find?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.

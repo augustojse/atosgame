@@ -48,7 +48,7 @@ func journal() -> Dictionary:
 		var s: Dictionary = species[i]
 		out["wild%d" % i] = {"name": s.name, "about": s.about,
 				"food": data.temperaments[s.temper].food, "amount": 1,
-				"watched": "It lets you walk near it.", "friend": "It comes to you."}
+				"watched": "It lets you walk near it.", "friend": "It comes to you. Press the use key near one to take a young one with you."}
 	return out
 
 

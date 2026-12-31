@@ -22,6 +22,7 @@ var creature_view := CreatureView.new()
 var fish_view := FishView.new()
 var hopper_view := HopperView.new()
 var wild_view := WildView.new()
+var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
 var _herd_told := false
@@ -192,6 +193,26 @@ func _setup_menu() -> void:
 	add_child(menu)
 
 
+## What the companion found, for the screen.
+func _update_companion() -> void:
+	if not sim.players.has(net.local_id()):
+		return
+	var p: Dictionary = sim.players[net.local_id()]
+	wild_view.found = null
+	hud.companion = ""
+	if int(p.companion) < 0 or p.in_ship:
+		return
+	if _finder == null:
+		_finder = Finder.new(sim.planet)
+	var at: Variant = _finder.nearest(player.upos, p.seek, sim.is_harvested)
+	var title: String = sim.wildlife.species[int(p.companion)].name
+	if at == null:
+		hud.companion = "Your %s smells no %s near." % [title, p.seek]
+	else:
+		wild_view.found = at
+		hud.companion = "Your %s smells %s %s." % [title, p.seek, place_from_here(at)]
+
+
 ## The lines of the skills page of the menu.
 func _skill_rows() -> Array:
 	var p: Dictionary = sim.players[net.local_id()]
@@ -310,6 +331,13 @@ func _inventory_rows() -> Array:
 		rows.append({"text": "%s  (%s)%s" % [info.name, GameMenu.cost_text(info),
 				"" if why == "" else " - " + why],
 				"command": "craft", "argument": recipe, "open": why == ""})
+	if int(p.companion) >= 0:
+		rows.append({"text": "Your companion, a young %s, searches for %s." % [
+				sim.wildlife.species[int(p.companion)].name, p.seek]})
+		for kind: String in GameSim.SEEK_KINDS:
+			rows.append({"text": "Search for %s" % kind, "command": "seek", "argument": kind,
+					"open": p.seek != kind})
+		rows.append({"text": "Send it home", "command": "release", "argument": "", "open": true})
 	rows.append({"text": "The Lark:"})
 	for part: String in sim.items.repairs:
 		var info: Dictionary = sim.items.repairs[part]
@@ -458,8 +486,10 @@ func _on_menu(command: String, argument: String) -> void:
 			net.request({"type": "respec"})
 		"craft":
 			net.request({"type": "craft", "recipe": argument})
-		"eat", "drink":
+		"eat", "drink", "release":
 			net.request({"type": command})
+		"seek":
+			net.request({"type": "seek", "kind": argument})
 		"piece":
 			_piece = sim.building.data.pieces.keys().find(argument)
 			_level = 0
@@ -690,6 +720,7 @@ func _process(dt: float) -> void:
 	_update_landmarks()
 	_update_loading()
 	soundscape.update(dt, origin)
+	_update_companion()
 	var beacon := sim.nearest_beacon(player.upos, 30.0)
 	hud.beacon = "" if beacon == null else "Beacon %s" % place_from_here(beacon)
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length(), pad,
@@ -769,6 +800,9 @@ func _context(input: PlayerInput) -> void:
 			var info: Dictionary = sim.study.data.species[help]
 			prompt = "%s: give %s to the %s" % [use, info.food, info.name]
 			action = {"type": "help", "species": help}
+		elif sim.can_adopt(net.local_id()):
+			prompt = "%s: take a young %s with you" % [use, sim.wildlife.species[sim.wildlife.kind].name]
+			action = {"type": "adopt"}
 		elif sim.can_comb(net.local_id()):
 			prompt = "%s: comb the ridgehopper" % use
 			action = {"type": "comb"}
