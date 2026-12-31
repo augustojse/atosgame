@@ -19,7 +19,9 @@
     "campfire":  {"name": "Campfire",  "cost": {"stone": 4, "reedwood": 5}},
     "workbench": {"name": "Workbench", "cost": {"reedwood": 10, "stone": 6}},
     "smelter":   {"name": "Smelter",   "cost": {"stone": 15, "ferrite": 5}},
-    "bed":       {"name": "Bed",       "cost": {"reedwood": 8, "fiber": 10}}
+    "bed":       {"name": "Bed",       "cost": {"reedwood": 8, "fiber": 10}},
+    "tent":      {"name": "Tent",      "cost": {"fiber": 12, "reedwood": 4}},
+    "beacon":    {"name": "Beacon",    "cost": {"ferrite": 3, "reedwood": 4, "glowsap": 2}}
   },
   "repairs": {
     "hull":      {"name": "Hull",      "cost": {"ferrite_plate": 10}},

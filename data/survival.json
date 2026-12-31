@@ -5,7 +5,7 @@
   "needs_damage_per_s": 0.5, "needs_health_floor": 10,
   "regen_per_s": 1.0, "regen_min_need": 30,
   "drink_restore": 35, "flask_drinks": 3, "fruit_restore": 15, "roast_restore": 30,
-  "campfire_warm_m": 5, "cold_stamina_factor": 0.5,
+  "campfire_warm_m": 5, "tent_warm_m": 3, "cold_stamina_factor": 0.5,
   "glide_speed": 11.0, "glide_sink": 2.0, "return_hold_s": 10,
   "sprint_cost_per_s": 12, "climb_cost_per_s": 4, "stamina_regen_per_s": 20, "stamina_regen_delay_s": 1.0,
   "walk_speed": 3.0, "run_speed": 7.0, "jump_height_m": 1.2, "swim_speed": 2.5, "climb_speed": 2.2,

@@ -623,9 +623,22 @@ func _is_warm(p: Dictionary) -> bool:
 	if p.in_ship or not is_night_at(p.pos):
 		return true
 	for b in buildings:
-		if b.kind == "campfire" and b.pos.distance_to(p.pos) <= float(rules.campfire_warm_m):
+		if (b.kind == "campfire" and b.pos.distance_to(p.pos) <= float(rules.campfire_warm_m)) \
+				or (b.kind == "tent" and b.pos.distance_to(p.pos) <= float(rules.tent_warm_m)):
 			return true
 	return false
+
+
+## The closest beacon that is farther than `beyond` metres, or null.
+func nearest_beacon(from: DVec3, beyond: float) -> DVec3:
+	var best: DVec3 = null
+	var far := INF
+	for b in buildings:
+		var d: float = b.pos.distance_to(from)
+		if b.kind == "beacon" and d > beyond and d < far:
+			far = d
+			best = b.pos
+	return best
 
 
 ## Where the animals of a species are now.

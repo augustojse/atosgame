@@ -11,6 +11,8 @@ var _message := Label.new()
 var _help := Label.new()
 var _lesson := Label.new()
 var _pad := false
+## Where the closest beacon is, or "".
+var beacon := ""
 var _message_time := 0.0
 
 
@@ -112,6 +114,8 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 		lines += "   speed %d m/s" % roundi(speed)
 	if sim.creature.warning_left > 0.0:
 		lines += "\nThe %s is going to shake. Hold %s." % [sim.creature_config.name, Controls.label("use", pad)]
+	if beacon != "":
+		lines += "\n" + beacon
 	_info.text = lines
 	# The bag is on the inventory page. The screen keeps only the main goal.
 	_inventory.text = "Repairs %d/%d" % [sim.repaired.size(), sim.items.repairs.size()]
