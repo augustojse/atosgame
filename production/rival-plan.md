@@ -63,7 +63,7 @@ A stage is open when the roadmap says so. **Person** means that a person must ju
 The "Build first playable planet" thread owns its current list (saving, landforms, Elder Belltree, night cold, glider, skitters).
 Its order does not change. Start these items after it releases `src/`.
 
-- [ ] **A1. Measure.** A benchmark route through the real game. It records frame times, load time, hitches and memory. Done when one command writes a report from `ajse-nitrok`.
+- [ ] **A1. Measure.** A benchmark route through the real game. It records frame times, load time, hitches and memory. Done when one command writes a report from `ajse-nitrok`. _Taken by the thread "Measure game performance automatically"._
 - [ ] **A2. Fix performance** until the targets pass on the report from A1.
 - [ ] **A3. Art guide** in `design/art-guide.md`: palette, shape rules, light, fog, glow. Done when three screenshots follow it.
 - [ ] **A4. Light and sky:** shadows, fog, night glow, clouds, within the frame budget.
