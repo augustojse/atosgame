@@ -12,7 +12,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
 	EMISSION = c * (1.0 - COLOR.a) * glow;

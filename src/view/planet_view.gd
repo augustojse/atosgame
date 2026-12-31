@@ -184,7 +184,8 @@ func _integrate() -> void:
 		WorkerThreadPool.wait_for_task_completion(_pending[n])
 		_pending.erase(n)
 		var node := MeshInstance3D.new()
-		node.mesh = _array_mesh(data.verts, data.colors, data.indices, _terrain_material)
+		node.mesh = _array_mesh(data.mesh_verts, data.mesh_colors, PackedInt32Array(),
+				_terrain_material, data.mesh_normals)
 		node.position = data.center.sub(origin).to_v3()
 		node.visible = false
 		if data.has("water"):
@@ -207,7 +208,8 @@ func _array_mesh(verts: PackedVector3Array, colors: PackedColorArray,
 		arrays[Mesh.ARRAY_COLOR] = colors
 	if not normals.is_empty():
 		arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
+	if not indices.is_empty():
+		arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)

@@ -60,11 +60,43 @@ static func build(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
 		"node": node, "center": center, "verts": verts, "colors": colors,
 		"indices": indices, "faces": faces,
 	}
+	_add_flat_mesh(result, center_dir)
 	if has_water:
 		result["water"] = water
 		result["water_normals"] = water_normals
 		result["water_indices"] = indices.slice(0, surface_count)
 	return result
+
+
+## The drawn mesh: three vertices per triangle with the face normal, for flat
+## low-poly shading. No shader math on screen derivatives, which gave invalid
+## values on some drivers.
+static func _add_flat_mesh(result: Dictionary, center_dir: DVec3) -> void:
+	var verts: PackedVector3Array = result.verts
+	var colors: PackedColorArray = result.colors
+	var indices: PackedInt32Array = result.indices
+	var out := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var count := indices.size()
+	out.resize(count)
+	normals.resize(count)
+	tints.resize(count)
+	var up := center_dir.to_v3()
+	for t in range(0, count, 3):
+		var a := verts[indices[t]]
+		var b := verts[indices[t + 1]]
+		var c := verts[indices[t + 2]]
+		var n := (c - a).cross(b - a)
+		# Skirt walls are lit like the ground beside them.
+		n = up if t >= result.faces.size() or n.length_squared() < 1e-10 else n.normalized()
+		for k in 3:
+			out[t + k] = verts[indices[t + k]]
+			normals[t + k] = n
+			tints[t + k] = colors[indices[t + k]]
+	result["mesh_verts"] = out
+	result["mesh_normals"] = normals
+	result["mesh_colors"] = tints
 
 
 ## A downward strip around the edge hides cracks between levels of detail.

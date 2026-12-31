@@ -68,9 +68,21 @@ static func create() -> GameSim:
 		GameData.load_json("items"), GameData.load_json("creature"), GameData.load_json("flight"))
 
 
-func is_night() -> bool:
+## Direction to the sun. It moves in one plane fixed to the planet and stands
+## high over the crash site at noon.
+func sun_direction() -> Vector3:
 	var day := float(planet.config.day_length_s)
-	return fposmod(clock, day) > day * float(planet.config.day_fraction)
+	var lit := day * float(planet.config.day_fraction)
+	var t := fposmod(clock, day)
+	var angle := PI * t / lit if t < lit else PI + PI * (t - lit) / (day - lit)
+	var zenith := spawn_dir.to_v3()
+	var east := spawn_dir.tangent().to_v3()
+	return (east * cos(angle) + zenith * sin(angle) + zenith.cross(east) * 0.25).normalized()
+
+
+## Day and night depend on where you stand on the planet.
+func is_night_at(pos: DVec3) -> bool:
+	return sun_direction().dot(pos.normalized().to_v3()) < -0.05
 
 
 ## Universe position where a player starts or wakes up.
@@ -364,7 +376,7 @@ func _remove(id: int, p: Dictionary) -> bool:
 
 
 func _is_warm(p: Dictionary) -> bool:
-	if p.in_ship or not is_night():
+	if p.in_ship or not is_night_at(p.pos):
 		return true
 	for b in buildings:
 		if b.kind == "campfire" and b.pos.distance_to(p.pos) <= float(rules.campfire_warm_m):
@@ -375,13 +387,13 @@ func _is_warm(p: Dictionary) -> bool:
 func _tick_fauna(dt: float) -> void:
 	var targets := {}
 	for id in players:
-		if not players[id].in_ship and not players[id].riding:
+		if not players[id].in_ship and not players[id].riding and is_night_at(players[id].pos):
 			targets[id] = players[id].pos
 	var fires: Array = []
 	for b in buildings:
 		if b.kind == "campfire":
 			fires.append(b.pos)
-	for id in skitters.tick(dt, is_night(), targets, fires):
+	for id in skitters.tick(dt, not targets.is_empty(), targets, fires):
 		players[id].health -= float(skitters.config.bite_damage)
 		event.emit(id, "A skitter bit you.")
 
@@ -410,7 +422,7 @@ func tick(dt: float) -> void:
 	for id in players:
 		if players[id].riding and players[id].sprinting:
 			sprinting += 1
-	creature.tick(dt, is_night(), sprinting, _jumps)
+	creature.tick(dt, is_night_at(creature.pos), sprinting, _jumps)
 	_jumps = 0
 	_tick_fauna(dt)
 	for id in players:
@@ -530,7 +542,7 @@ func apply_motion(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		if id != own_id and players.has(id):
 			players[id].pos = DVec3.from_array(s.players[id])
-	creature.apply_snapshot(s.creature, is_night())
+	creature.apply_snapshot(s.creature, is_night_at(creature.pos))
 	skitters.apply_snapshot(s.skitters)
 
 
@@ -557,4 +569,4 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for d in s.packs:
 		packs.append({"pos": DVec3.from_array(d[0]), "inventory": d[1].duplicate()})
 	skitters.apply_snapshot(s.skitters)
-	creature.apply_snapshot(s.creature, is_night())
+	creature.apply_snapshot(s.creature, is_night_at(creature.pos))
