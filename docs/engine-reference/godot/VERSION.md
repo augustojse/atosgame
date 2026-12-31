@@ -2,9 +2,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Engine Version** | Godot 4.7 |
-| **Installed at pin time** | NOT DETERMINED — `/setup-engine` §3 probes the installed editor and records the result here. |
-| **Release Date** | June 2026 (latest patch: 4.7.2, August 2026) |
+| **Engine Version** | Godot 4.8 (stable, 10 December 2026) |
+| **Installed at pin time** | 4.8.stable.official.6b1d9928d (cloud container, 2026-12-31) |
+| **Release Date** | 10 December 2026 |
 | **Project Pinned** | 2026-10-17 |
 | **Last Docs Verified** | 2026-10-21 (Windows driver default and Compositor, against Godot source); 2026-10-17 (release timeline and 4.7 changes); 2026-02-12 (4.4-4.6 content) |
 | **LLM Knowledge Cutoff** | May 2025 |
@@ -43,3 +43,12 @@ cutoff; the Knowledge Gap Warning still applies to it.
 Dates from https://github.com/godotengine/godot/releases, checked 2026-10-17:
 4.4 Mar 3 2025, 4.5 Sep 15 2025, 4.6 Jan 26 2026, 4.7 Jun 18 2026, 4.7.2 Aug 18
 2026. Migration guides and release notes: `breaking-changes.md` § Sources.
+
+## 4.8 notes (checked 2026-12-31, secondary source)
+
+The other files in this folder stop at 4.7. Source: https://indietooling.com/posts/godot-4-8-stable
+
+- A script cannot inherit from its own inner class.
+- `Node3D._enter_world` and `_exit_world` are removed. Use the notifications.
+- `Image.compress()` takes a `profile` argument instead of `astc_format`.
+- New: texture mip streaming and a `Trail3D` node.
