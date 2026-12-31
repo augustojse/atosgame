@@ -108,6 +108,11 @@ static func _grass() -> LowPoly:
 static func _fiber() -> LowPoly:
 	var m := LowPoly.new()
 	_blades(m, 9, 1.7, 0.07, Color(0.86, 0.80, 0.40))
+	# Seed heads that glow amber (design/art-guide.md, "Glow").
+	for i in 3:
+		var a := TAU * i / 3.0
+		m.blob(Vector3(cos(a) * 0.22, 1.35 + 0.12 * i, sin(a) * 0.22), Vector3(0.035, 0.09, 0.035),
+				Color(1.0, 0.78, 0.40, 0.55), 4, 3)
 	return m
 
 
@@ -133,6 +138,9 @@ static func _ferrite() -> LowPoly:
 	m.blob(Vector3(0, 0.2, 0), Vector3(0.8, 0.45, 0.7), Color(0.42, 0.30, 0.30), 6, 3)
 	m.tube(Vector3(0, 0.2, 0), Vector3(0.25, 1.3, 0.1), 0.35, 0.02, 5, Color(0.86, 0.38, 0.20))
 	m.tube(Vector3(-0.3, 0.2, 0.2), Vector3(-0.65, 0.95, 0.35), 0.25, 0.02, 5, Color(0.74, 0.30, 0.18))
+	# Ember tips, so ore is easy to find at night.
+	m.blob(Vector3(0.25, 1.3, 0.1), Vector3(0.09, 0.13, 0.09), Color(1.0, 0.55, 0.30, 0.3), 4, 3)
+	m.blob(Vector3(-0.65, 0.95, 0.35), Vector3(0.07, 0.1, 0.07), Color(1.0, 0.55, 0.30, 0.3), 4, 3)
 	return m
 
 
