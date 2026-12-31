@@ -34,7 +34,7 @@ Versions 7.0 to 7.16 and earlier 2026 updates ([news](https://www.nomanssky.com/
 
 | Area | Atos today | Measurable target | Better than No Man's Sky? |
 |---|---|---|---|
-| Performance | Never measured in the real game on a graphics card | 95th percentile frame at or below 16.7 ms. Start to play in 15 s or less. No hitch above 50 ms in a 10 minute route. Game uses 4 GB RAM or less. | Possible, because the game is smaller |
+| Performance | aa9ac68: slowest 95th percentile 14.4 ms, start 8.7 s, 369 MB, 1 frame above 50 ms in 10 minutes | 95th percentile frame at or below 16.7 ms. Start to play in 15 s or less. No hitch above 50 ms in a 10 minute route. Game uses 4 GB RAM or less. | Possible, because the game is smaller |
 | World generation | One 4 km moon, four biomes | Stage 3: 4 worlds that differ in 3 axes or more. 4 to 8 regions for each world. A landmark every 500 to 800 m. | In identity, not in number |
 | Visual design | Flat low poly shapes, simple light, empty ground | A written art guide. Night glow, fog, shadows and clouds. 8 of 10 testers can name the region from one screenshot. | A different style, not more detail |
 | Creatures and animation | One code-made giant | Stage 3: 3 giants and 12 smaller species. Feet stay on the ground within 0.3 m. Each species has 4 behaviours or more. | **Yes. This is the main goal.** |
@@ -63,7 +63,7 @@ A stage is open when the roadmap says so. **Person** means that a person must ju
 The "Build first playable planet" thread owns its current list (saving, landforms, Elder Belltree, night cold, glider, skitters).
 Its order does not change. Start these items after it releases `src/`.
 
-- [ ] **A1. Measure.** A benchmark route through the real game. It records frame times, load time, hitches and memory. Done when one command writes a report from `ajse-nitrok`. _Taken by the thread "Measure game performance automatically"._
+- [x] **A1. Measure.** A benchmark route through the real game. It records frame times, load time, hitches and memory. Done when one command writes a report from `ajse-nitrok`. Proof: `bash tools/bench.sh --gpu 1 --minutes 10` wrote [this report](qa/evidence/bench/2026-12-31-0749-ajse-nitrok/report.md) (commit aa9ac68, power-saver profile).
 - [ ] **A2. Fix performance** until the targets pass on the report from A1.
 - [ ] **A3. Art guide** in `design/art-guide.md`: palette, shape rules, light, fog, glow. Done when three screenshots follow it.
 - [ ] **A4. Light and sky:** shadows, fog, night glow, clouds, within the frame budget.
@@ -105,6 +105,7 @@ Its order does not change. Start these items after it releases `src/`.
 1. `bash tools/ci/check.sh` passes, and the `verify` skill is complete.
 2. A visible change has a screenshot.
 3. A change to drawing or world code has a new A1 report. Without the PC, the PR says "not measured".
+   Compare full runs only. Short runs on `ajse-nitrok` gave 55 to 120 fps for the same scene.
 4. Every new asset has a licence record in `assets/LICENSES.md`.
 
 ## Limits of this plan
