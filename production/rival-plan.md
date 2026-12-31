@@ -102,7 +102,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [x] **U3. Water** (The Abyss): swim, dive, underwater plants and creatures. Done 2026-12-31: `tests/unit/water_test.gd`, `production/qa/evidence/water-dive.png` and `water-gather.png`. The fish are scenery. Underwater caves and large sea animals are not built. Person check: air time and dive control.
 - [x] **U4. Creature generator** (Visions, Origins): body plans, sizes, colors and behaviours from data. Done 2026-12-31: `tests/unit/wildlife_test.gd`, `production/qa/evidence/wild-herd.png` and `wild-plans.png`. 4 body plans, 3 tempers, one herd at a time. Person check: the shapes.
 - [x] **U5. Companions** (Companions): tame a small creature that helps to find ore or food. Done 2026-12-31: `tests/unit/wildlife_test.gd`, `production/qa/evidence/companion.png`. The companion is a young one of a friendly wild kind. Person check: is the search useful.
-- [ ] **U6. Weather** (Origins): storms and seasons that change play. Was C5.
+- [ ] **U6. Weather** (Origins): storms and seasons that change play. Was C5. _Taken by the thread "Build first playable planet", 2026-12-31. Scheduled runs: do not start it._
 - [ ] **U7. Second world, then third and fourth** (NEXT, Worlds), each with one giant. Was C4.
 - [ ] **U8. Travel between worlds and ship upgrades** (NEXT, Living Ship). Was C6.
 - [ ] **U9. Village** (Frontiers): one small settlement with people who give tasks.
