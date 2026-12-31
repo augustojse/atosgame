@@ -43,9 +43,12 @@ static func build(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
 			var grad := Vector2(di, dj).length() / (2.0 * spacing)
 			colors[k] = planet.color(dirs[k], heights[k], 1.0 - 1.0 / sqrt(1.0 + grad * grad))
 
+	var holes := _hole_cells(planet, node, grid)
 	var indices := PackedInt32Array()
 	for j in grid:
 		for i in grid:
+			if holes.has(j * grid + i):
+				continue
 			var a := j * side + i
 			indices.append_array([a, a + side, a + 1, a + 1, a + side, a + side + 1])
 	var surface_count := indices.size()
@@ -54,7 +57,7 @@ static func build(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
 	for i in surface_count:
 		faces[i] = verts[indices[i]]
 
-	_add_skirt(verts, colors, indices, grid, center_dir.to_v3() * -(spacing * 2.0 + 2.0))
+	_add_skirt(verts, colors, indices, grid, center_dir.to_v3() * -(spacing * 2.0 + 2.0), holes)
 
 	var result := {
 		"node": node, "center": center, "verts": verts, "colors": colors,
@@ -99,9 +102,26 @@ static func _add_flat_mesh(result: Dictionary, center_dir: DVec3) -> void:
 	result["mesh_colors"] = tints
 
 
+## The mesh cells of this chunk that a dig block replaces, as j * grid + i.
+## Only the finest chunks leave them out.
+static func _hole_cells(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
+	var holes := {}
+	if planet.dig_blocks.is_empty() \
+			or node.y != Scatter.level_for(planet, float(planet.config.terrain.finest_chunk_m)):
+		return holes
+	for j in grid:
+		for i in grid:
+			var block := Vector3i(node.x, (node.z * grid + i) / DigField.BLOCK_CELLS,
+					(node.w * grid + j) / DigField.BLOCK_CELLS)
+			if planet.dig_blocks.has(block):
+				holes[j * grid + i] = true
+	return holes
+
+
 ## A downward strip around the edge hides cracks between levels of detail.
+## Edge cells in `holes` get none, so that no wall stands inside a dug hole.
 static func _add_skirt(verts: PackedVector3Array, colors: PackedColorArray,
-		indices: PackedInt32Array, grid: int, down: Vector3) -> void:
+		indices: PackedInt32Array, grid: int, down: Vector3, holes: Dictionary = {}) -> void:
 	var side := grid + 1
 	var edge := PackedInt32Array()
 	for i in grid:
@@ -119,4 +139,11 @@ static func _add_skirt(verts: PackedVector3Array, colors: PackedColorArray,
 	var count := edge.size()
 	for i in count:
 		var n := (i + 1) % count
+		var a := edge[i]
+		var b := edge[n]
+		# The mesh cell beside this piece of the edge.
+		var cell := mini(mini(a / side, b / side), grid - 1) * grid \
+				+ mini(mini(a % side, b % side), grid - 1)
+		if holes.has(cell):
+			continue
 		indices.append_array([edge[i], edge[n], first + i, edge[n], first + n, first + i])

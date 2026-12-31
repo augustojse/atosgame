@@ -1,0 +1,5 @@
+# Builds the terrain mesher (ADR-0003). Use tools/build_native.sh.
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src"])
+name = "bin/atosvoxel.dll" if env["platform"] == "windows" else "bin/libatosvoxel.so"
+Default(env.SharedLibrary(name, Glob("src/*.cpp"), SHLIBPREFIX="", SHLIBSUFFIX=""))
