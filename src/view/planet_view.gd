@@ -2,7 +2,11 @@ class_name PlanetView
 extends Node3D
 ## Streams terrain chunks (quadtree level of detail) and plants around the view.
 
-const MAX_TASKS := 6
+## Milliseconds per frame for building plant cells.
+const PLANT_BUDGET_MS := 3.0
+const TRUNK_RANGE_M := 320.0
+## The view must move this far before the detail levels are chosen again.
+const REFRESH_M := 2.0
 const FORGET_FRAMES := 600
 const SMALL_RANGE_M := 120.0
 const GIANT_RANGE_M := 1700.0
@@ -28,6 +32,11 @@ var _cells := {}
 var _frame := 0
 var _scatter_at := DVec3.new()
 var _harvest_stamp := -1
+var _max_tasks := clampi(OS.get_processor_count() - 1, 2, 12)
+var _shown_from: DVec3
+var _dirty := true
+var _cell_queue: Array = []
+var _known_harvested := {}
 
 
 func setup(game: GameSim) -> void:
@@ -53,7 +62,12 @@ func _exit_tree() -> void:
 
 ## True when nothing is left to build for the current view.
 func is_settled() -> bool:
-	return _pending.is_empty() and _queue.is_empty()
+	return _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty()
+
+
+## How many chunk builds are waiting or running.
+func chunks_to_build() -> int:
+	return _pending.size() + _queue.size()
 
 
 func visible_chunks() -> int:
@@ -74,6 +88,17 @@ func rebase(new_origin: DVec3) -> void:
 func update(view_pos: DVec3, player_pos: DVec3) -> void:
 	_frame += 1
 	_integrate()
+	if _dirty or _shown_from == null or view_pos.distance_to(_shown_from) > REFRESH_M:
+		_select(view_pos, player_pos)
+	_launch()
+	_forget()
+	_update_plants(player_pos)
+
+
+## Choose which chunks to show and which to build next.
+func _select(view_pos: DVec3, player_pos: DVec3) -> void:
+	_dirty = false
+	_shown_from = view_pos.copy()
 	_queue.clear()
 	var shown: Array[Vector4i] = []
 	for root in Quadtree.roots():
@@ -84,12 +109,16 @@ func update(view_pos: DVec3, player_pos: DVec3) -> void:
 	for n: Vector4i in _chunks:
 		var c: Dictionary = _chunks[n]
 		c.node.visible = visible_set.has(n)
-		var solid: bool = c.node.visible and n.y == _max_level \
+		var solid: bool = n.y == _max_level and c.node.visible \
 				and c.center.distance_to(player_pos) < _collision_range
 		_set_collision(c, solid)
-	_launch(view_pos)
-	_forget()
-	_update_plants(player_pos)
+	# Coarse chunks first so the planet never has holes, then nearest first.
+	# The keys are computed once; a sort with a callback was too slow here.
+	var keyed: Array = []
+	for n: Vector4i in _queue:
+		keyed.append([n.y * 1000000.0 + _center(n).distance_to(view_pos), n])
+	keyed.sort()
+	_queue = keyed.map(func(k: Array) -> Vector4i: return k[1])
 
 
 func _center(n: Vector4i) -> DVec3:
@@ -130,17 +159,11 @@ func _resolve(n: Vector4i, view: DVec3, out: Array[Vector4i]) -> bool:
 	return true
 
 
-func _launch(view: DVec3) -> void:
-	if _queue.is_empty():
-		return
-	# Coarse chunks first so the planet never has holes, then nearest first.
-	_queue.sort_custom(func(a: Vector4i, b: Vector4i) -> bool:
-		if a.y != b.y:
-			return a.y < b.y
-		return _center(a).distance_to(view) < _center(b).distance_to(view))
-	while not _queue.is_empty() and _pending.size() < MAX_TASKS:
+func _launch() -> void:
+	while not _queue.is_empty() and _pending.size() < _max_tasks:
 		var n: Vector4i = _queue.pop_front()
-		_pending[n] = WorkerThreadPool.add_task(_build.bind(n))
+		if not _chunks.has(n) and not _pending.has(n):
+			_pending[n] = WorkerThreadPool.add_task(_build.bind(n))
 
 
 func _build(n: Vector4i) -> void:
@@ -155,6 +178,7 @@ func _integrate() -> void:
 	var ready_list := _done
 	_done = []
 	_mutex.unlock()
+	_dirty = _dirty or not ready_list.is_empty()
 	for data in ready_list:
 		var n: Vector4i = data.node
 		WorkerThreadPool.wait_for_task_completion(_pending[n])
@@ -165,7 +189,7 @@ func _integrate() -> void:
 		node.visible = false
 		if data.has("water"):
 			var water := MeshInstance3D.new()
-			water.mesh = _array_mesh(data.water, PackedColorArray(), data.water_indices, _water_material)
+			water.mesh = _array_mesh(data.water, PackedColorArray(), data.water_indices, _water_material, data.water_normals)
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(water)
 		add_child(node)
@@ -174,18 +198,14 @@ func _integrate() -> void:
 
 
 func _array_mesh(verts: PackedVector3Array, colors: PackedColorArray,
-		indices: PackedInt32Array, material: Material) -> ArrayMesh:
+		indices: PackedInt32Array, material: Material,
+		normals := PackedVector3Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	if not colors.is_empty():
 		arrays[Mesh.ARRAY_COLOR] = colors
-	else:
-		var normals := PackedVector3Array()
-		normals.resize(verts.size())
-		for c in _grid + 1:
-			for r in _grid + 1:
-				normals[r * (_grid + 1) + c] = Vector3.UP
+	if not normals.is_empty():
 		arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
@@ -220,16 +240,38 @@ func _forget() -> void:
 
 
 func _update_plants(player_pos: DVec3) -> void:
-	var stamp := sim.harvested.size()
-	var moved := player_pos.distance_to(_scatter_at) > 12.0
-	if not moved and stamp == _harvest_stamp:
+	_rebuild_harvested()
+	if player_pos.distance_to(_scatter_at) > 12.0:
+		_scatter_at = player_pos.copy()
+		_want_cells(player_pos)
+	var start := Time.get_ticks_usec()
+	while not _cell_queue.is_empty() and Time.get_ticks_usec() - start < PLANT_BUDGET_MS * 1000.0:
+		var next: Array = _cell_queue.pop_front()
+		if not _cells.has(next[1]):
+			_add_cell(next[1], next[2])
+
+
+## Only the cell that lost or regrew an item is built again.
+func _rebuild_harvested() -> void:
+	if sim.harvested.size() == _harvest_stamp:
 		return
-	if stamp != _harvest_stamp:
-		_harvest_stamp = stamp
-		for cell: Vector4i in _cells.keys():
-			if not _cells[cell].giant:
-				_drop_cell(cell)
-	_scatter_at = player_pos.copy()
+	_harvest_stamp = sim.harvested.size()
+	var changed := {}
+	for id: String in sim.harvested:
+		if not _known_harvested.has(id):
+			changed[id.substr(0, id.rfind(":"))] = true
+	for id: String in _known_harvested:
+		if not sim.harvested.has(id):
+			changed[id.substr(0, id.rfind(":"))] = true
+	_known_harvested = sim.harvested.duplicate()
+	for cell: Vector4i in _cells.keys():
+		if changed.has(Quadtree.key(cell)):
+			var giant: bool = _cells[cell].giant
+			_drop_cell(cell)
+			_add_cell(cell, giant)
+
+
+func _want_cells(player_pos: DVec3) -> void:
 	var wanted := {}
 	# Plants are not drawn when far above the ground.
 	if planet.altitude(player_pos) < 700.0:
@@ -242,9 +284,36 @@ func _update_plants(player_pos: DVec3) -> void:
 	for cell: Vector4i in _cells.keys():
 		if not wanted.has(cell):
 			_drop_cell(cell)
+	_cell_queue.clear()
+	var ground := player_pos.normalized().scaled(planet.radius)
 	for cell: Vector4i in wanted:
+		var away := Quadtree.center_direction(cell).scaled(planet.radius).distance_to(ground)
 		if not _cells.has(cell):
-			_add_cell(cell, wanted[cell])
+			_cell_queue.append([away, cell, wanted[cell]])
+		elif wanted[cell]:
+			_set_trunks(_cells[cell], away < TRUNK_RANGE_M)
+	_cell_queue.sort()
+
+
+## Trunk collision exists only near the player, to keep the physics world small.
+func _set_trunks(cell: Dictionary, wanted: bool) -> void:
+	if wanted and cell.trunks == null:
+		var holder := Node3D.new()
+		for t in cell.trunk_list:
+			var body := StaticBody3D.new()
+			var shape := CylinderShape3D.new()
+			shape.radius = t[1]
+			shape.height = 20.0
+			var col := CollisionShape3D.new()
+			col.shape = shape
+			body.add_child(col)
+			body.transform = t[0]
+			holder.add_child(body)
+		cell.node.add_child(holder)
+		cell.trunks = holder
+	elif not wanted and cell.trunks != null:
+		cell.trunks.queue_free()
+		cell.trunks = null
 
 
 func _drop_cell(cell: Vector4i) -> void:
@@ -259,6 +328,8 @@ func _add_cell(cell: Vector4i, giant: bool) -> void:
 	add_child(holder)
 	var items: Array[Dictionary] = []
 	var by_kind := {}
+	var trunks: Array = []
+	var gather: Array = []
 	for item in Scatter.cell_items(planet, cell):
 		if sim.is_harvested(item.id):
 			continue
@@ -277,16 +348,10 @@ func _add_cell(cell: Vector4i, giant: bool) -> void:
 			by_kind[item.kind] = []
 		by_kind[item.kind].append(Transform3D(basis.scaled_local(Vector3.ONE * item.scale), at))
 		items.append(item)
+		if sim.items.nodes.has(item.kind):
+			gather.append([item, ground.x, ground.y, ground.z])
 		if giant:
-			var body := StaticBody3D.new()
-			var shape := CylinderShape3D.new()
-			shape.radius = FloraMeshes.TRUNKS[item.kind] * item.scale
-			shape.height = 20.0
-			var col := CollisionShape3D.new()
-			col.shape = shape
-			body.add_child(col)
-			body.transform = Transform3D(basis, at + up * 9.0)
-			holder.add_child(body)
+			trunks.append([Transform3D(basis, at + up * 9.0), FloraMeshes.TRUNKS[item.kind] * item.scale])
 	for kind in by_kind:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -299,23 +364,27 @@ func _add_cell(cell: Vector4i, giant: bool) -> void:
 		if not giant:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(node)
-	_cells[cell] = {"node": holder, "center": center, "items": items, "giant": giant}
+	_cells[cell] = {"node": holder, "center": center, "items": items, "giant": giant,
+		"trunk_list": trunks, "trunks": null, "gather": gather}
+	if giant:
+		var away := center.distance_to(_scatter_at)
+		_set_trunks(_cells[cell], away < TRUNK_RANGE_M)
 
 
 ## The closest gatherable node within `reach`, or an empty Dictionary.
 func nearest_node(pos: DVec3, reach: float, kind: String = "") -> Dictionary:
 	var best := {}
-	var best_d := reach
+	var best_d := reach * reach
 	for c in _cells.values():
-		if c.giant:
+		if c.giant or c.center.distance_to(pos) > reach + Scatter.SMALL_CELL_M:
 			continue
-		for item in c.items:
-			if not sim.items.nodes.has(item.kind) or sim.is_harvested(item.id):
-				continue
-			if kind != "" and item.kind != kind:
-				continue
-			var d: float = item.dir.scaled(planet.radius + item.height).distance_to(pos)
-			if d < best_d:
+		# Plain floats: this runs every physics frame, so avoid new objects.
+		for g: Array in c.gather:
+			var x: float = g[1] - pos.x
+			var y: float = g[2] - pos.y
+			var z: float = g[3] - pos.z
+			var d := x * x + y * y + z * z
+			if d < best_d and (kind == "" or g[0].kind == kind) and not sim.is_harvested(g[0].id):
 				best_d = d
-				best = item
+				best = g[0]
 	return best

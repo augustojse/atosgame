@@ -20,11 +20,15 @@ func _ready() -> void:
 func _run() -> void:
 	var sim: GameSim = game.sim
 	var player: Player = game.player
+	var start := Time.get_ticks_msec()
+	await _settle()
+	print("bench: first load %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 	print("bench: %s, %s" % [RenderingServer.get_video_adapter_name(), get_viewport().size])
 	await _measure("crash site, turning", 0.6)
 	player.spawn(sim.planet.surface_point(
 			sim.creature.pos.add(sim.creature.pos.tangent().scaled(70.0)).normalized(), 0.5), sim.creature.pos)
 	game._rebase(player.upos.copy())
+	await _settle()
 	await _measure("near the Orrun, turning", 0.6)
 	await _measure("walking forward", 0.0, Vector2(0, 1))
 	sim.submit(1, {"type": "debug_repair"})
@@ -35,6 +39,13 @@ func _run() -> void:
 	game.input_override.jump = true
 	await _measure("flight from ground to space", 0.0, Vector2.ZERO, 45.0)
 	get_tree().quit()
+
+
+func _settle() -> void:
+	for i in 100000:
+		await get_tree().process_frame
+		if i > 3 and game.planet_view.is_settled():
+			return
 
 
 func _measure(label: String, turn: float, move := Vector2.ZERO, seconds := MEASURE_S) -> void:

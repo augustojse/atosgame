@@ -19,6 +19,8 @@ static func build(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
 	verts.resize(side * side)
 	colors.resize(side * side)
 	water.resize(side * side)
+	var water_normals := PackedVector3Array()
+	water_normals.resize(side * side)
 	heights.resize(side * side)
 	dirs.resize(side * side)
 	for j in side:
@@ -30,6 +32,7 @@ static func build(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
 			heights[k] = h
 			verts[k] = d.scaled(planet.radius + h).sub(center).to_v3()
 			water[k] = d.scaled(planet.radius).sub(center).to_v3()
+			water_normals[k] = d.to_v3()
 			has_water = has_water or h < 0.0
 	var spacing := Quadtree.size_m(node.y, planet.radius) / grid
 	for j in side:
@@ -59,6 +62,7 @@ static func build(planet: Planet, node: Vector4i, grid: int) -> Dictionary:
 	}
 	if has_water:
 		result["water"] = water
+		result["water_normals"] = water_normals
 		result["water_indices"] = indices.slice(0, surface_count)
 	return result
 
