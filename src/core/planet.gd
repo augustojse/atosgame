@@ -21,7 +21,7 @@ var seed_value: int
 var clearings: Array[DVec3] = []
 const CLEARING_M := 75.0
 ## The look of each region, set once by Regions before any chunk is built:
-## {"centre": Vector3, "tone": Color, "amount": float, "land": String}.
+## {"centre": Vector3, "tone": Color, "amount": float, "land": String, "plants": Dictionary}.
 var region_looks: Array[Dictionary] = []
 var region_blend_m := 250.0
 ## Squared chord from a centre inside which no other region can reach.
@@ -119,6 +119,26 @@ func _only_region(dir: DVec3) -> int:
 		elif d < second:
 			second = d
 	return best if (sqrt(second) - sqrt(nearest)) * radius >= region_blend_m else -1
+
+
+## A biome plant mix, changed by the factors of the region of a place.
+func plant_mix(dir: DVec3, mix: Dictionary) -> Dictionary:
+	if region_looks.is_empty():
+		return mix
+	var one := _only_region(dir)
+	if one >= 0 and region_looks[one].plants.is_empty():
+		return mix
+	var weights := PackedFloat32Array() if one >= 0 else region_weights(dir)
+	var out := {}
+	for kind in mix:
+		var factor := 0.0
+		if one >= 0:
+			factor = region_looks[one].plants.get(kind, 1.0)
+		else:
+			for i in weights.size():
+				factor += weights[i] * float(region_looks[i].plants.get(kind, 1.0))
+		out[kind] = mix[kind] * factor
+	return out
 
 
 ## The ground color of a place with the tone of its region.

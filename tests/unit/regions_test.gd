@@ -86,3 +86,23 @@ func test_each_region_has_its_own_land_and_the_camp_keeps_its() -> void:
 		check_eq(sim.planet.height(centre), bare.height(centre), "the landmark ground did not move")
 	check(changed >= 6, "%d of 7 regions have their own land" % changed)
 	check(sim.planet.height(sim.elder_dir) > 1.0, "the Elder Belltree stands on land")
+
+
+func test_each_region_changes_its_plants_and_the_camp_keeps_its() -> void:
+	var sim := GameSim.create()
+	var mix: Dictionary = Scatter.SMALL_MIX.forest
+	var camp := sim.start_position().normalized()
+	check_eq(sim.planet.plant_mix(camp, mix), mix, "the camp keeps its plants")
+	for i in range(1, 8):
+		var here: DVec3 = sim.regions.centres[i]
+		check(sim.planet.plant_mix(here, mix) != mix
+				or sim.planet.plant_mix(here, Scatter.GIANT_MIX.forest) != Scatter.GIANT_MIX.forest,
+				"region %d has its own plants" % i)
+	# The same cell gives the same items each time, so a saved item id stays good.
+	var cell := Quadtree.nodes_near(sim.planet, sim.regions.landmarks[2].scaled(sim.planet.radius),
+			Scatter.level_for(sim.planet, Scatter.SMALL_CELL_M), 60.0)[0]
+	var first := Scatter.cell_items(sim.planet, cell)
+	var again := Scatter.cell_items(sim.planet, cell)
+	check_eq(again.size(), first.size(), "the same number of items")
+	for k in mini(again.size(), first.size()):
+		check_eq([again[k].id, again[k].kind], [first[k].id, first[k].kind], "the item repeats")
