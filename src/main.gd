@@ -69,6 +69,7 @@ var _surveys: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
 var _loading: Label
+var _loading_words := "Landing on %s..."
 ## Frames that the finished world has been drawn behind the loading cover.
 var _shown_frames := 0
 var settings := Settings.new()
@@ -1103,6 +1104,12 @@ func _setup_loading() -> void:
 	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_loading.add_theme_font_size_override("font_size", 28)
+	# A flight shows the warp instead of a still screen.
+	if not arriving.is_empty():
+		var warp := WarpCover.new()
+		warp.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cover.add_child(warp)
+		_loading_words = "Flying to %s..."
 	cover.add_child(_loading)
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -1121,7 +1128,7 @@ func is_loading() -> bool:
 func _update_loading() -> void:
 	if _loading == null:
 		return
-	_loading.text = "Landing on %s..." % sim.planet.config.name
+	_loading.text = _loading_words % sim.planet.config.name
 	if get_viewport().disable_3d:
 		if Engine.get_process_frames() > 5 and planet_view.is_ready_to_show():
 			get_viewport().disable_3d = false

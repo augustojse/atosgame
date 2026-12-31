@@ -133,6 +133,8 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 4. Select a world.
 5. Fly down and land. To go to a different world, do steps 2 to 4 again.
 
+Stars streak past you while the game builds the new world.
+
 - The Atos system has Teyra and Vesh. A flight between them is free.
 - 3 more stars have 2 worlds each. A flight to another star uses 1 fuel cell.
 - To make a fuel cell, use a workbench: 4 glowsap and 1 fiber.
