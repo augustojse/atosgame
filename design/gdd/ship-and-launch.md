@@ -28,6 +28,8 @@ Each repair shows on the ship model.
 - Controls: throttle, pitch, yaw, roll, vertical lift, landing gear.
 - Inside the atmosphere: top speed 80 m/s, air drag applies.
 - Above the atmosphere: top speed 300 m/s, drag is zero.
+- Climb speed has its own limit: 32 m/s inside the atmosphere and 80 m/s above it. The first build (PR #5)
+  found that 80 m/s everywhere reaches 2,000 m too fast.
 - Gravity decreases with height. Above 1,200 m, the assist holds orbit for the player.
 - The player lands on any slope below 15°. A hard touch damages the hull but never destroys the ship in Stage 1.
 - One fuel cell gives 5 minutes of thrust. The 6 repair cells fill the tank (30 minutes). A parked ship uses no fuel.
