@@ -4,7 +4,7 @@ extends Node3D
 ## --no-menu.
 
 const REBASE_DISTANCE := 500.0
-const FOG_DENSITY := 0.0008
+const FOG_DENSITY := 0.00045
 ## Fog halves about every 170 m of height, so the land shows from the air.
 const FOG_HEIGHT_M := 250.0
 const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
@@ -63,6 +63,7 @@ var _loading: Label
 ## Frames that the finished world has been drawn behind the loading cover.
 var _shown_frames := 0
 var settings := Settings.new()
+var world_light := WorldLight.new()
 var menu := GameMenu.new()
 var tutorial := Tutorial.new()
 ## The last input came from a gamepad, so the screen names its buttons.
@@ -284,8 +285,38 @@ func _apply_settings() -> void:
 		return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.values.fullscreen \
 			else DisplayServer.WINDOW_MODE_WINDOWED
-	if DisplayServer.window_get_mode() != want:
+	var mode := DisplayServer.window_get_mode()
+	# A window that the player made large stays large.
+	if mode == DisplayServer.WINDOW_MODE_MAXIMIZED and not settings.values.fullscreen:
+		return
+	if mode != want:
 		DisplayServer.window_set_mode(want)
+	if want == DisplayServer.WINDOW_MODE_WINDOWED:
+		_keep_window_on_screen()
+
+
+## A window that is larger than the screen hides the text at its right and
+## bottom edges.
+func _keep_window_on_screen() -> void:
+	var screen := DisplayServer.window_get_current_screen()
+	var usable := DisplayServer.screen_get_usable_rect(screen)
+	var size := DisplayServer.window_get_size()
+	var frame := DisplayServer.window_get_size_with_decorations() - size
+	print("Window %s, frame %s, usable screen %s, scale %.2f" % [size, frame, usable,
+			DisplayServer.screen_get_scale(screen)])
+	var room := usable.size - frame
+	if room.x <= 0 or room.y <= 0 or (size.x <= room.x and size.y <= room.y):
+		return
+	var fit := fitted(size, room)
+	DisplayServer.window_set_size(fit)
+	DisplayServer.window_set_position(usable.position + (room - fit) / 2
+			+ Vector2i(0, maxi(0, frame.y)))
+
+
+## The largest size with the shape of `size` that fits in `room`.
+static func fitted(size: Vector2i, room: Vector2i) -> Vector2i:
+	var factor := minf(1.0, minf(float(room.x) / size.x, float(room.y) / size.y))
+	return Vector2i(floori(size.x * factor), floori(size.y * factor))
 
 
 func _open_menu() -> void:
@@ -415,6 +446,8 @@ func _setup_sky() -> void:
 	add_child(_moon)
 	_fill.light_color = Color(0.45, 0.55, 0.80)
 	add_child(_fill)
+	add_child(world_light)
+	world_light.setup(_env, _sun)
 
 
 func _input(event: InputEvent) -> void:
@@ -782,7 +815,7 @@ func _update_loading() -> void:
 		return
 	_loading.text = "Landing on %s..." % sim.planet.config.name
 	if get_viewport().disable_3d:
-		if Engine.get_process_frames() > 5 and planet_view.is_settled():
+		if Engine.get_process_frames() > 5 and planet_view.is_ready_to_show():
 			get_viewport().disable_3d = false
 		return
 	# The first drawn frames compile shaders. Keep them behind the cover.
@@ -916,6 +949,7 @@ func _update_sky() -> void:
 	_env.ambient_light_energy = lerpf(1.15, 0.75, daylight)
 	_env.fog_density = fog_density(sim.planet.altitude(player.upos), space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
+	world_light.update(daylight, planet_view, player.upos, origin, sim.clock)
 	_sky.set_shader_parameter("up_dir", up)
 	_sky.set_shader_parameter("sun_dir", sun)
 	_sky.set_shader_parameter("drift", sim.clock)

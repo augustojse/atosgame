@@ -121,6 +121,31 @@ func _add_helmet() -> void:
 	# Place the helmet in model space, then let the bone carry it.
 	var bone := _skeleton.global_transform * _skeleton.get_bone_global_rest(at.bone_idx)
 	helmet.transform = bone.affine_inverse() * global_transform
+	# Two air tanks and a lamp on the pack.
+	var pack := LowPoly.new()
+	for side: float in SIDES:
+		pack.tube(Vector3(side * 0.13, 0.95, 0.40), Vector3(side * 0.13, 1.34, 0.40), 0.07, 0.07, 6,
+				Color(0.55, 0.58, 0.66))
+	pack.blob(Vector3(0, 1.42, 0.36), Vector3(0.05, 0.05, 0.05), Color(0.45, 0.95, 0.90, 0.2), 5, 3)
+	pack.instance(LowPoly.material(1.2), helmet)
+	for side in SIDE_NAMES:
+		_add_pad("UpperArm." + side, Vector3(0.11, 0.09, 0.11), Color(0.92, 0.60, 0.24))
+		_add_pad("LowerLeg." + side, Vector3(0.09, 0.09, 0.09), Color(0.55, 0.58, 0.66))
+
+
+## A plate on the joint at the start of a bone, such as a shoulder or a knee.
+func _add_pad(bone_name: String, size: Vector3, color: Color) -> void:
+	var at := BoneAttachment3D.new()
+	_skeleton.add_child(at)
+	at.bone_name = bone_name
+	var pad := Node3D.new()
+	at.add_child(pad)
+	var bone := _skeleton.global_transform * _skeleton.get_bone_global_rest(at.bone_idx)
+	var joint := global_transform.affine_inverse() * bone.origin
+	var m := LowPoly.new()
+	m.blob(joint, size, color, 6, 3)
+	m.instance(LowPoly.material(1.0), pad)
+	pad.transform = bone.affine_inverse() * global_transform
 
 
 func animate(dt: float, mode: String, speed: float, sprinting: bool, grounded: bool,

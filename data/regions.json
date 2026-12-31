@@ -1,5 +1,5 @@
 {
-  "found_m": 45, "draw_m": 2500, "edge_m": 40, "blend_m": 250, "home_landmark_m": 520,
+  "found_m": 45, "draw_m": 3400, "edge_m": 40, "blend_m": 250, "home_landmark_m": 520,
   "regions": [
     {"name": "Lantern Reach", "landmark": "The Old Arch", "kind": "arch"},
     {"name": "Glass Shelf", "land": "flats", "plants": {"spire": 4, "bell": 0.1, "frond": 0.2, "grass": 0.3, "stone": 1.5}, "landmark": "The Singing Crystals", "kind": "crystals", "tone": [0.62, 0.8, 0.95], "amount": 0.6},

@@ -11,7 +11,9 @@ The look: stylized low poly, rich light, strong silhouettes, fog and night glow 
 3. A silhouette must be readable at 100 m. Use few large forms, not small detail.
 4. Life curves and tapers. Stone and crystal are straight and pointed. Made objects (suit, ship, camp) are round and light in color.
 5. Giant plants and creatures are at least 10 times the height of the player. Small plants stay below 3 m.
-6. Triangle budget for one plant mesh: small 200, giant 1500. The Elder Belltree is the only exception.
+6. Round forms get 1.22 times their written number of sides (`LowPoly.FINE_SIDES`). Forms with 3 or 4 sides keep their shape.
+7. Each giant kind has a far copy with half the triangles or fewer. It keeps the height and the colors.
+8. Triangle budget for one plant mesh: small 200, giant 1500. The Elder Belltree is the only exception.
 
 ## Palette
 
@@ -35,6 +37,9 @@ Each region has one ground color, one giant color and one glow color. Values are
 - At night a soft moon light comes from a low angle, and the ambient light is stronger than in a realistic night.
 - A weak second light comes from the other side, so steep walls are not black.
 - Glow blooms more at night than in the day.
+- Soft cloud shadows move over the land by day.
+- Small glow plants and ores light the ground near the player at night. A weak suit lamp lights the player.
+- Contact shadows (SSAO) sit where objects meet the ground.
 
 ## Sky
 
