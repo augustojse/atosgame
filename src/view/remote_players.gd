@@ -61,7 +61,21 @@ func _draw(dt: float, id: int, p: Dictionary, origin: DVec3) -> void:
 	var grounded: bool = p.riding or next.length() \
 			- float(sim.planet.ground(next.normalized(), ground_cells).radius) < 0.4
 	var mode := "climb" if p.climbing else "walk"
-	s.model.animate(dt, mode, s.speed, s.speed > SPRINT_SPEED, grounded, p.gliding, false,
+	var mounted: bool = p.get("mounted", false)
+	if mounted and s.get("mount") == null:
+		s.mount = HopperView.make()
+		node.add_child(s.mount)
+	elif not mounted and s.get("mount") != null:
+		s.mount.queue_free()
+		s.mount = null
+	var lift := 0.0
+	if mounted:
+		mode = "mount"
+		var hop := HopperView.hop_height(Time.get_ticks_msec() / 1000.0, s.speed > 0.5)
+		s.mount.position.y = hop
+		lift = HopperView.SEAT_M + hop
+	s.model.position.y = lift
+	s.model.animate(dt, mode, s.speed, s.speed > SPRINT_SPEED and not mounted, grounded, p.gliding, false,
 			s.phase, s.phase / 90.0)
 
 

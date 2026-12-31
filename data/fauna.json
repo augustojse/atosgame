@@ -24,6 +24,9 @@
     "scare_walk_m": 9,
     "scare_run_m": 20,
     "flee_s": 3,
-    "wool": 4
+    "wool": 4,
+    "ride_speed": 9,
+    "ride_run_speed": 13,
+    "ride_jump_m": 3.5
   }
 }

@@ -4,7 +4,7 @@
     "hopper": {"name": "Ridgehopper", "about": "A grazer of the steppe. It lives in a herd and runs from noise.",
       "food": "bulbfruit", "amount": 1,
       "watched": "It does not run when you walk near it.",
-      "friend": "Comb a herd animal for fiber, one time each day."},
+      "friend": "Comb a herd animal for fiber, one time each day. You can also ride one."},
     "skitter": {"name": "Skitter", "about": "A night hunter of the fen. It fears fire.",
       "food": "bulbfruit", "amount": 2,
       "watched": "Your push reaches two times farther.",

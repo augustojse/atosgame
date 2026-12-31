@@ -120,7 +120,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -148,6 +148,8 @@ func _start_for(id: int) -> DVec3:
 
 
 func remove_player(id: int) -> void:
+	if players.has(id):
+		_dismount(players[id])
 	if players.has(id) and players[id].get("token", "") != "":
 		absent[players[id].token] = _parked(players[id])
 	players.erase(id)
@@ -177,7 +179,7 @@ func _parked(p: Dictionary) -> Dictionary:
 	out.pos = p.pos.copy()
 	if p.in_ship or p.riding or p.climbing:
 		out.pos = planet.surface_point(p.pos.normalized(), 0.3)
-	for key in ["in_ship", "riding", "climbing", "gliding", "sprinting", "working"]:
+	for key in ["in_ship", "riding", "climbing", "gliding", "sprinting", "working", "mounted"]:
 		out[key] = false
 	return out
 
@@ -305,7 +307,7 @@ func is_harvested(item_id: String) -> bool:
 
 ## Apply one action. Types: harvest{id}, craft{recipe}, build{kind},
 ## repair{part}, drink, fill, eat, pick_pod, board, leave, jump, stomp, fall{speed},
-## take_pack, remove, push, scan{species}, help{species}, comb, return_to_ship,
+## take_pack, remove, push, scan{species}, help{species}, comb, mount, dismount, return_to_ship,
 ## debug_repair. Returns true when the action was legal.
 func submit(id: int, action: Dictionary) -> bool:
 	if not players.has(id):
@@ -397,7 +399,12 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _help(id, p, String(action.get("species", "")))
 		"comb":
 			return _comb(id, p)
+		"mount":
+			return _mount(id, p)
+		"dismount":
+			return _dismount(p)
 		"return_to_ship":
+			_dismount(p)
 			p.pos = start_position()
 			p.in_ship = false
 			p.riding = false
@@ -671,6 +678,31 @@ func can_comb(id: int) -> bool:
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
 
 
+## A friend of the herd can ride an animal of it.
+func can_mount(id: int) -> bool:
+	var p: Dictionary = players[id]
+	return Study.friend(p, "hopper") and not p.mounted and not p.in_ship and not p.riding \
+			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
+
+
+func _mount(id: int, p: Dictionary) -> bool:
+	if not can_mount(id):
+		return false
+	# The animal under a rider is not part of the herd until they get off.
+	hoppers.herd.remove_at(hoppers.nearest(p.pos, float(study.data.help_m)))
+	p.mounted = true
+	event.emit(id, "You ride the ridgehopper.")
+	return true
+
+
+func _dismount(p: Dictionary) -> bool:
+	if not p.mounted:
+		return false
+	p.mounted = false
+	hoppers.take_back(p.pos)
+	return true
+
+
 func _scan(id: int, p: Dictionary, species: String) -> bool:
 	if not study.data.species.has(species) or Study.seen(p, species) \
 			or distance_to_species(species, p.pos) > float(study.data.scan_m):
@@ -721,7 +753,7 @@ func _tick_fauna(dt: float) -> void:
 	for id in players:
 		var p: Dictionary = players[id]
 		if not p.in_ship:
-			people.append({"pos": p.pos, "running": p.sprinting,
+			people.append({"pos": p.pos, "running": p.sprinting and not p.mounted,
 					"calm": study.watched(p, "hopper")})
 	if not people.is_empty():
 		hoppers.tick(dt, is_night_at(people[0].pos), people)
@@ -867,6 +899,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 		if not p.inventory.is_empty():
 			packs.append({"pos": planet.surface_point(p.pos.normalized()), "inventory": p.inventory})
 			p.inventory = {}
+		_dismount(p)
 		p.warps += 1
 		p.health = float(rules.max_health)
 		p.water = float(rules.max_water) * 0.6
@@ -966,10 +999,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]

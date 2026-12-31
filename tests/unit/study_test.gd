@@ -106,3 +106,33 @@ func test_a_new_player_finds_the_herd_near_the_camp() -> void:
 	var d: float = sim.hoppers.home.distance_to(camp)
 	check(d < 160.0, "%.0f m from the camp" % d)
 	check_eq(sim.planet.biome(sim.hoppers.home.normalized()), "steppe", "on yellow ground")
+
+
+func test_a_friend_of_the_herd_rides_an_animal_and_gives_it_back() -> void:
+	var sim := _sim()
+	var p: Dictionary = sim.players[1]
+	_herd(sim)
+	_stand_by(sim, p, 3.0)
+	check(not sim.submit(1, {"type": "mount"}), "a stranger cannot ride")
+	Study.entry(p, "hopper").friend = true
+	var animals := sim.hoppers.herd.size()
+	check(sim.submit(1, {"type": "mount"}), "mount")
+	check(p.mounted, "on the animal")
+	check_eq(sim.hoppers.herd.size(), animals - 1, "the herd is one short")
+	check(not sim.submit(1, {"type": "mount"}), "one animal at a time")
+	# The save keeps the rider on the animal.
+	var loaded := GameSim.create()
+	loaded.add_player(1)
+	loaded.load_state(sim.save_state())
+	check(loaded.players[1].mounted, "saved")
+	var other := GameSim.create()
+	other.apply_snapshot(sim.snapshot(), 2)
+	check(other.players[1].mounted, "the others see the rider")
+	# A long way from the herd, the animal comes along.
+	p.pos = sim.planet.surface_point(p.pos.add(p.pos.tangent().scaled(400.0)).normalized(), 0.3)
+	for i in 20:
+		sim.tick(0.2)
+	check(sim.submit(1, {"type": "dismount"}), "get off")
+	check(not p.mounted, "on foot")
+	check(sim.hoppers.herd[0].pos.distance_to(p.pos) < 2.0, "the animal is here")
+	check(sim.can_mount(1), "and can be ridden again")
