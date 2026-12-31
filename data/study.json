@@ -1,0 +1,17 @@
+{
+  "scan_m": 45, "watch_m": 30, "watch_s": 30, "help_m": 6,
+  "species": {
+    "hopper": {"name": "Ridgehopper", "about": "A grazer of the steppe. It lives in a herd and runs from noise.",
+      "food": "bulbfruit", "amount": 1,
+      "watched": "It does not run when you walk near it.",
+      "friend": "Comb a herd animal for fiber, one time each day."},
+    "skitter": {"name": "Skitter", "about": "A night hunter of the fen. It fears fire.",
+      "food": "bulbfruit", "amount": 2,
+      "watched": "Your push reaches two times farther.",
+      "friend": "Skitters do not hunt you."},
+    "orrun": {"name": "Orrun", "about": "A walking hill with a garden on its back.",
+      "food": "glowsap", "amount": 3,
+      "watched": "You see its mood when you ride it.",
+      "friend": "Your run and your jumps on its back do not upset it."}
+  }
+}

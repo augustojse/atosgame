@@ -24,6 +24,10 @@ var harvested: Dictionary = {}
 ## Snap pieces of the bases.
 var building: Building
 var skills: Skills
+var hoppers: HopperSim
+var study: Study
+## Player id -> the clock time when they can comb a hopper again.
+var combed: Dictionary = {}
 ## The thorn burr on the Orrun. It takes two players: one cuts, one calms.
 var burr_progress := 0.0
 ## The clock time when a burr has grown again.
@@ -57,6 +61,8 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	for i in int(creature_cfg.pods):
 		pods_ready.append(0.0)
 	skitters = SkitterSim.new(planet, GameData.load_json("fauna").skitter)
+	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
+	study = Study.new(GameData.load_json("study"))
 	elder_dir = _find_elder()
 
 
@@ -113,7 +119,7 @@ func add_player(id: int) -> Dictionary:
 		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
-		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false,
+		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {},
 	}
 	return players[id]
 
@@ -278,7 +284,8 @@ func is_harvested(item_id: String) -> bool:
 
 ## Apply one action. Types: harvest{id}, craft{recipe}, build{kind},
 ## repair{part}, drink, fill, eat, pick_pod, board, leave, jump, stomp, fall{speed},
-## take_pack, remove, push, return_to_ship, debug_repair. Returns true when the action was legal.
+## take_pack, remove, push, scan{species}, help{species}, comb, return_to_ship,
+## debug_repair. Returns true when the action was legal.
 func submit(id: int, action: Dictionary) -> bool:
 	if not players.has(id):
 		return false
@@ -339,7 +346,8 @@ func submit(id: int, action: Dictionary) -> bool:
 			return true
 		"jump":
 			if p.riding:
-				_jumps += 1
+				if not Study.friend(p, "orrun"):
+					_jumps += 1
 			return p.riding
 		"stomp":
 			if p.in_ship or p.riding \
@@ -361,7 +369,13 @@ func submit(id: int, action: Dictionary) -> bool:
 		"push":
 			if count(id, "cutter") == 0 or p.in_ship or p.riding:
 				return false
-			return skitters.push(p.pos) > 0
+			return skitters.push(p.pos, 2.0 if study.watched(p, "skitter") else 1.0) > 0
+		"scan":
+			return _scan(id, p, String(action.get("species", "")))
+		"help":
+			return _help(id, p, String(action.get("species", "")))
+		"comb":
+			return _comb(id, p)
 		"return_to_ship":
 			p.pos = start_position()
 			p.in_ship = false
@@ -586,10 +600,115 @@ func _is_warm(p: Dictionary) -> bool:
 	return false
 
 
+## Where the animals of a species are now.
+func positions(species: String) -> Array:
+	match species:
+		"hopper":
+			return hoppers.herd.map(func(h: Dictionary) -> DVec3: return h.pos)
+		"skitter":
+			return skitters.pack.map(func(s: Dictionary) -> DVec3: return s.pos)
+		"orrun":
+			return [creature.pos]
+	return []
+
+
+## Distance to the closest animal of a species. INF when there is none.
+func distance_to_species(species: String, from: DVec3) -> float:
+	var best := INF
+	match species:
+		"hopper":
+			for h in hoppers.herd:
+				best = minf(best, h.pos.distance_to(from))
+		"skitter":
+			for s in skitters.pack:
+				best = minf(best, s.pos.distance_to(from))
+		"orrun":
+			# From the side of the body, not from its middle.
+			best = maxf(0.0, creature.pos.distance_to(from) - float(creature_config.length_m) * 0.5)
+	return best
+
+
+## The species a player can help now, or "".
+func helpable(id: int) -> String:
+	var p: Dictionary = players[id]
+	for species: String in study.data.species:
+		var info: Dictionary = study.data.species[species]
+		if not study.watched(p, species) or Study.friend(p, species) \
+				or count(id, info.food) < int(info.amount):
+			continue
+		if species == "orrun":
+			if p.riding and creature.to_local(p.pos).z < -float(creature_config.deck_half_length_m) * 0.6:
+				return species
+		elif not p.riding and distance_to_species(species, p.pos) <= float(study.data.help_m):
+			return species
+	return ""
+
+
+func can_comb(id: int) -> bool:
+	var p: Dictionary = players[id]
+	return Study.friend(p, "hopper") and float(combed.get(id, 0.0)) <= clock \
+			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
+
+
+func _scan(id: int, p: Dictionary, species: String) -> bool:
+	if not study.data.species.has(species) or Study.seen(p, species) \
+			or distance_to_species(species, p.pos) > float(study.data.scan_m):
+		return false
+	Study.entry(p, species).seen = true
+	event.emit(id, "Scanned: %s. Stay near it and watch." % study.data.species[species].name)
+	return true
+
+
+func _help(id: int, p: Dictionary, species: String) -> bool:
+	if species == "" or species != helpable(id):
+		return false
+	var info: Dictionary = study.data.species[species]
+	_pay(p, {info.food: int(info.amount)})
+	_befriend(id, p, species)
+	return true
+
+
+func _befriend(id: int, p: Dictionary, species: String) -> void:
+	var info: Dictionary = study.data.species[species]
+	Study.entry(p, species).friend = true
+	event.emit(id, "The %s trusts you. %s" % [info.name, info.friend])
+
+
+func _comb(id: int, p: Dictionary) -> bool:
+	if not can_comb(id):
+		return false
+	p.inventory["fiber"] = mini(stack(p), count(id, "fiber") + int(hoppers.config.wool))
+	combed[id] = clock + float(planet.config.day_length_s)
+	event.emit(id, "You combed %d fiber from the ridgehopper." % int(hoppers.config.wool))
+	return true
+
+
+func _tick_study(dt: float) -> void:
+	for id in players:
+		var p: Dictionary = players[id]
+		if p.in_ship or p.sprinting:
+			continue
+		for species: String in study.data.species:
+			if distance_to_species(species, p.pos) <= float(study.data.watch_m) \
+					and study.watch(p, species, dt):
+				var info: Dictionary = study.data.species[species]
+				event.emit(id, "You know the %s now. %s" % [info.name, info.watched])
+
+
 func _tick_fauna(dt: float) -> void:
+	var people: Array = []
+	for id in players:
+		var p: Dictionary = players[id]
+		if not p.in_ship:
+			people.append({"pos": p.pos, "running": p.sprinting,
+					"calm": study.watched(p, "hopper")})
+	if not people.is_empty():
+		hoppers.tick(dt, is_night_at(people[0].pos), people)
+	_tick_study(dt)
 	var targets := {}
 	for id in players:
-		if not players[id].in_ship and not players[id].riding and is_night_at(players[id].pos):
+		if not players[id].in_ship and not players[id].riding and is_night_at(players[id].pos) \
+				and not Study.friend(players[id], "skitter"):
 			targets[id] = players[id].pos
 	var fires: Array = []
 	for b in buildings:
@@ -622,7 +741,7 @@ func tick(dt: float) -> void:
 	clock += dt
 	var sprinting := 0
 	for id in players:
-		if players[id].riding and players[id].sprinting:
+		if players[id].riding and players[id].sprinting and not Study.friend(players[id], "orrun"):
 			sprinting += 1
 	_tick_burr(dt)
 	creature.tick(dt, is_night_at(creature.pos), sprinting, _jumps)
@@ -681,6 +800,10 @@ func _tick_burr(dt: float) -> void:
 		event.emit(id, "The %s is free of the burr. It drops %d skyseeds for you.%s" % [
 				creature_config.name, int(task.skyseeds),
 				" Wayfaring level %d." % level if level > 0 else ""])
+		if not Study.friend(p, "orrun"):
+			Study.entry(p, "orrun").seen = true
+			Study.entry(p, "orrun").watch = float(study.data.watch_s)
+			_befriend(id, p, "orrun")
 
 
 func _tick_player(id: int, p: Dictionary, dt: float) -> void:
@@ -782,7 +905,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	var dropped: Array = []
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
-	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
@@ -794,6 +917,7 @@ func motion_snapshot() -> Dictionary:
 		var p: Dictionary = players[id]
 		where[id] = [p.pos.to_array(), p.face, p.gliding, p.climbing, p.riding]
 	return {"clock": clock, "burr": burr_progress, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
+			"hoppers": hoppers.snapshot(),
 		"players": where}
 
 
@@ -810,6 +934,7 @@ func apply_motion(s: Dictionary, own_id: int) -> void:
 			players[id].riding = m[4]
 	creature.apply_snapshot(s.creature, is_night_at(creature.pos))
 	skitters.apply_snapshot(s.skitters)
+	hoppers.apply_snapshot(s.hoppers)
 
 
 ## Apply the host's state on a client. The client keeps its own motion.
@@ -819,9 +944,9 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "token", "number"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "token", "number"]:
 			if not p.has(key):
-				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false,
+				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {},
 						"token": "", "number": id if id <= 4 else 2}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
@@ -846,4 +971,9 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for d in s.packs:
 		packs.append({"pos": DVec3.from_array(d[0]), "inventory": d[1].duplicate()})
 	skitters.apply_snapshot(s.skitters)
+	hoppers.apply_snapshot(s.get("hoppers", []))
+	combed = {}
+	var saved: Dictionary = s.get("combed", {})
+	for key in saved:
+		combed[int(key)] = saved[key]
 	creature.apply_snapshot(s.creature, is_night_at(creature.pos))

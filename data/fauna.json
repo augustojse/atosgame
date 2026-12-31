@@ -1,7 +1,29 @@
 {
   "skitter": {
-    "pack_size": 3, "pack_wait_s": 60, "spawn_m": 30, "speed": 5.5, "bite_damage": 6,
-    "bite_range_m": 1.6, "bite_cooldown_s": 1.8, "fire_fear_m": 10, "give_up_m": 70,
-    "push_range_m": 3.5, "push_flee_s": 4
+    "pack_size": 3,
+    "pack_wait_s": 60,
+    "spawn_m": 30,
+    "speed": 5.5,
+    "bite_damage": 6,
+    "bite_range_m": 1.6,
+    "bite_cooldown_s": 1.8,
+    "fire_fear_m": 10,
+    "give_up_m": 70,
+    "push_range_m": 3.5,
+    "push_flee_s": 4
+  },
+  "hopper": {
+    "herd": 5,
+    "spawn_m": 45,
+    "gone_m": 160,
+    "roam_m": 9,
+    "walk_speed": 2.4,
+    "run_speed": 6.5,
+    "rest_min_s": 2,
+    "rest_max_s": 7,
+    "scare_walk_m": 9,
+    "scare_run_m": 20,
+    "flee_s": 3,
+    "wool": 4
   }
 }

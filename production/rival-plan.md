@@ -81,7 +81,7 @@ Its order does not change. Start these items after it releases `src/`.
 - [x] **B3.** Snap building, 30 pieces. A 500 piece base is not yet timed on the PC.
 - [ ] **B4.** Skills and talents, first two disciplines, then all six. Harvest and Wayfaring are in (PR 31). Crafting, Building, Kinship and Piloting wait for playtest notes on these two.
 - [x] **B5.** One giant task that needs two or more players. The thorn burr on the Orrun. No person played it yet.
-- [ ] **B6.** Creature study: scan, observe, help. Knowledge opens new actions.
+- [x] **B6.** Creature study: scan, observe, help. Knowledge opens new actions. Three species. No person played it yet.
 
 ### Stage 3: one star system
 

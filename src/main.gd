@@ -21,6 +21,8 @@ var sim: GameSim
 var net := NetSession.new()
 var planet_view := PlanetView.new()
 var creature_view := CreatureView.new()
+var hopper_view := HopperView.new()
+var _slow_watch := SlowWatch.new()
 var ground_detail := GroundDetail.new()
 var player := Player.new()
 var ship_view := ShipView.new()
@@ -108,6 +110,9 @@ func _ready() -> void:
 	add_child(ground_detail)
 	creature_view.setup(sim)
 	add_child(creature_view)
+	hopper_view.sim = sim
+	add_child(hopper_view)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
 	add_child(ship_view)
@@ -163,6 +168,7 @@ func _on_host_lost(reached: bool) -> void:
 func _setup_menu() -> void:
 	menu.settings = settings
 	menu.skill_rows = _skill_rows
+	menu.creature_rows = _creature_rows
 	menu.recipes = sim.items.recipes
 	menu.buildings = sim.items.buildings
 	menu.chosen.connect(_on_menu)
@@ -191,6 +197,49 @@ func _skill_rows() -> Array:
 			rows.append({"talent": talent, "open": sim.skills.problem(p, talent) == "",
 					"text": "%s%s: %s" % ["[learned] " if known else "", info.name, info.text]})
 	return rows
+
+
+## The lines of the creature journal in the menu.
+func _creature_rows() -> Array:
+	var p: Dictionary = sim.players[net.local_id()]
+	var rows: Array = []
+	for species: String in sim.study.data.species:
+		var info: Dictionary = sim.study.data.species[species]
+		if not Study.seen(p, species):
+			rows.append("Unknown creature: aim at it and press %s." % Controls.label("study", pad))
+			continue
+		rows.append("%s. %s" % [info.name, info.about])
+		if not sim.study.watched(p, species):
+			rows.append("   Watch it: %d of %d s. Stay near and do not run." % [
+					int(Study.entry(p, species).watch), int(sim.study.data.watch_s)])
+			continue
+		rows.append("   Known. %s" % info.watched)
+		if Study.friend(p, species):
+			rows.append("   Friend. %s" % info.friend)
+		else:
+			rows.append("   To help it: bring %d %s%s." % [info.amount, info.food,
+					" to its head" if species == "orrun" else ""])
+	return rows
+
+
+## The unknown species that the camera looks at, or "".
+func _scan_target() -> String:
+	var p: Dictionary = sim.players[net.local_id()]
+	var look := -player.camera.global_basis.z
+	var best := ""
+	var aim := 0.9
+	for species: String in sim.study.data.species:
+		if Study.seen(p, species) or sim.distance_to_species(species, player.upos) > float(sim.study.data.scan_m):
+			continue
+		for at: DVec3 in sim.positions(species):
+			# The Orrun fills the view, so a wider look finds it.
+			var lift := at.normalized().to_v3() * (12.0 if species == "orrun" else 0.8)
+			var to := at.sub(origin).to_v3() + lift - player.camera.global_position
+			var dot := look.dot(to.normalized()) + (0.2 if species == "orrun" else 0.0)
+			if dot > aim:
+				aim = dot
+				best = species
+	return best
 
 
 func _apply_settings() -> void:
@@ -403,6 +452,7 @@ func _physics_process(dt: float) -> void:
 	if player.position.length() > REBASE_DISTANCE:
 		_rebase(player.upos.copy())
 	creature_view.update(dt, origin, player.upos)
+	hopper_view.update(dt, origin)
 	FrameLog.time("physics ms", mark)
 
 
@@ -444,6 +494,9 @@ func _process(dt: float) -> void:
 			"" if menu.is_open() else tutorial.text(pad))
 	FrameLog.time("process ms", frame_mark)
 	FrameLog.end_frame()
+	var slow := _slow_watch.update(dt)
+	if slow:
+		print(SlowWatch.report(get_viewport()))
 
 
 func _rebase(new_origin: DVec3) -> void:
@@ -476,7 +529,11 @@ func _context(input: PlayerInput) -> void:
 			action = {"type": "leave"}
 	elif player.mode == "ride":
 		var spot := sim.burr_spot(net.local_id())
-		if spot != "":
+		var p_study := sim.study.watched(p, "orrun")
+		if sim.helpable(net.local_id()) == "orrun":
+			prompt = "%s: give glowsap to the Orrun" % use
+			action = {"type": "help", "species": "orrun"}
+		elif spot != "":
 			var done := int(100.0 * sim.burr_progress / float(sim.creature_config.task.seconds))
 			if spot == "cut" and p.inventory.get("cutter", 0) == 0:
 				prompt = "A thorn burr. You need a cutter."
@@ -487,16 +544,28 @@ func _context(input: PlayerInput) -> void:
 		elif sim.ripe_pods() > 0 and p.inventory.get("skyseed", 0) < 3:
 			prompt = "%s: pick a skyseed pod" % use
 			action = {"type": "pick_pod"}
+		elif p_study:
+			prompt = "The %s: stress %d%%" % [sim.creature_config.name, int(sim.creature.stress)]
 	elif player.mode == "walk":
 		var node := planet_view.nearest_node(player.upos, gather_reach)
 		var near_ship := player.upos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
+		var help := sim.helpable(net.local_id())
+		var push_range := float(sim.skitters.config.push_range_m) \
+				* (2.0 if sim.study.watched(p, "skitter") else 1.0)
 		if creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
 			prompt = "Hold %s: climb the %s" % [use, sim.creature_config.name]
 		elif sim.pack_near(player.upos) >= 0:
 			prompt = "%s: take your pack" % use
 			action = {"type": "take_pack"}
+		elif help != "":
+			var info: Dictionary = sim.study.data.species[help]
+			prompt = "%s: give %s to the %s" % [use, info.food, info.name]
+			action = {"type": "help", "species": help}
+		elif sim.can_comb(net.local_id()):
+			prompt = "%s: comb the ridgehopper" % use
+			action = {"type": "comb"}
 		elif sim.skitters.pack.any(func(s: Dictionary) -> bool:
-				return s.pos.distance_to(player.upos) <= float(sim.skitters.config.push_range_m)) \
+				return s.pos.distance_to(player.upos) <= push_range) \
 				and p.inventory.get("cutter", 0) > 0:
 			prompt = "%s: push the skitters away" % use
 			action = {"type": "push"}
@@ -510,6 +579,12 @@ func _context(input: PlayerInput) -> void:
 			prompt = "%s: repair the Lark" % repair
 		elif sim.planet.near_water(player.upos.normalized(), reach):
 			prompt = "%s: drink   %s: fill flask" % [Controls.label("drink", pad), Controls.label("fill", pad)]
+	var unknown := _scan_target() if player.mode != "ship" else ""
+	if unknown != "":
+		var line := "%s: scan the creature" % Controls.label("study", pad)
+		prompt = line if prompt == "" else prompt + "\n" + line
+		if _just("study"):
+			net.request({"type": "scan", "species": unknown})
 	if input.use_pressed and not action.is_empty():
 		net.request(action)
 		if action.type == "leave" and not player.state().in_ship:

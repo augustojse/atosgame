@@ -60,10 +60,10 @@ func tick(dt: float, night: bool, targets: Dictionary, fires: Array) -> Array:
 
 
 ## Push away every skitter close to `from`. Returns how many moved.
-func push(from: DVec3) -> int:
+func push(from: DVec3, reach := 1.0) -> int:
 	var n := 0
 	for s in pack:
-		if s.pos.distance_to(from) <= float(config.push_range_m):
+		if s.pos.distance_to(from) <= float(config.push_range_m) * reach:
 			s.flee = float(config.push_flee_s)
 			n += 1
 	return n
