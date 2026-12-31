@@ -613,6 +613,8 @@ func _user_args() -> Dictionary:
 
 func _setup_sky() -> void:
 	_sky.shader = preload("res://src/view/shaders/sky.gdshader")
+	var tint: Array = sim.planet.config.get("sky_tint", [1, 1, 1])
+	_sky.set_shader_parameter("tint", Vector3(tint[0], tint[1], tint[2]))
 	var sky := Sky.new()
 	sky.sky_material = _sky
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
