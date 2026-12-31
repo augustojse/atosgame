@@ -23,7 +23,7 @@ A stage starts only when the stage before it passes every proof.
 | Stage | Content | Proof before the next stage |
 |---|---|---|
 | **1. One planet** | Exploration, survival, one giant creature, a flight to space. One player. | A player completes the loop from landing to space without help. The game holds 60 FPS on the target PC. One seed always gives the same planet. The player wants to play again. |
-| **2. Play together** | Co-op for 2 to 4 players, building, save and load, the first RPG skills. | Players on two PCs see the same world and creature for 30 minutes without errors. A building stays after a restart. A new skill changes how the player plays. |
+| **2. Play together** | Co-op for 2 to 8 players, building, save and load, the first RPG skills. | Players on two PCs see the same world and creature for 30 minutes without errors. A building stays after a restart. A new skill changes how the player plays. |
 | **3. One star system** | Several planets and moons, more biomes, megaflora and megafauna, a full skill system. | A player can see a clear difference between planets. Travel between planets works with other players. The frame rate and load times stay in budget. |
 | **4. The galaxy** | Travel between stars, generated star systems, long-term progression. | A new star system loads from its seed. Saves keep only the changes of the player, and their size stays small. |
 
