@@ -13,6 +13,8 @@ var buildings: Dictionary = {}
 ## Returns the lines of the skills page: {"text"} for a title, and {"text",
 ## "talent", "open"} for a talent.
 var skill_rows := Callable()
+## Returns the lines of the creature journal.
+var creature_rows := Callable()
 
 var page := ""
 var _box: VBoxContainer
@@ -54,7 +56,7 @@ func back() -> void:
 	match page:
 		"settings", "join":
 			_show("start" if _first == "start" else "pause")
-		"make", "skills":
+		"make", "skills", "creatures":
 			_show("pause")
 		"pause":
 			chosen.emit("resume", "")
@@ -87,6 +89,7 @@ func _show(name: String) -> void:
 			_button("Resume", func() -> void: chosen.emit("resume", ""))
 			_button("Make and build", func() -> void: _show("make"))
 			_button("Skills", func() -> void: _show("skills"))
+			_button("Creatures", func() -> void: _show("creatures"))
 			_button("Return to the ship", func() -> void: chosen.emit("return", ""))
 			_button("Settings", func() -> void: _show("settings"))
 			_button("Save and quit", func() -> void: chosen.emit("quit", ""))
@@ -98,6 +101,13 @@ func _show(name: String) -> void:
 			for id: String in buildings:
 				_button("Build %s  (%s)" % [String(buildings[id].name).to_lower(), _cost(buildings[id])],
 						func() -> void: chosen.emit("build", id))
+			_button("Back", back)
+		"creatures":
+			_title("Creatures")
+			for row: String in creature_rows.call():
+				var label := Label.new()
+				label.text = row
+				_box.add_child(label)
 			_button("Back", back)
 		"skills":
 			_title("Skills")

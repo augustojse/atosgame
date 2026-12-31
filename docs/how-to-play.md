@@ -32,6 +32,7 @@ To skip the start menu, add `-- --no-menu` to the run command.
 | Backspace (hold 10 s) | Return to your camp if you are stuck |
 | F1 to F4 | Build: campfire, workbench, smelter, bed |
 | R | Repair the Lark |
+| T | Scan the creature that you look at |
 | V, H, Esc | Camera, help, menu |
 | F9 | Debug: repair the Lark at once |
 | Ship: W A S D, Space, Ctrl | Fly, climb, descend |
@@ -45,6 +46,7 @@ To skip the start menu, add `-- --no-menu` to the run command.
 | B, Y | Descend (ship), repair |
 | LB, RB | Drink, eat |
 | D-pad up, D-pad left | Fill the flask, remove a camp object |
+| D-pad right | Scan a creature |
 | Press left stick, press right stick | Sprint, camera |
 | Back, Start | Help, menu |
 
@@ -73,6 +75,22 @@ You get experience (XP) from the things that you do. Every 2 levels give 1 talen
 2. Choose a talent. Some talents need the talent above them.
 
 To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
+
+## Study the creatures
+
+There are three creatures: the ridgehopper (steppe, near your camp), the skitter (fen, at night) and the Orrun.
+
+1. Look at a creature from 45 m or less. Press T.
+2. Stay within 30 m for 30 seconds. Do not run.
+3. Bring its food and press E. The Orrun takes food at its head.
+
+| Creature | After you watch it | Food | After you feed it |
+|---|---|---|---|
+| Ridgehopper | It does not run when you walk near | 1 bulbfruit | Comb it for 4 fiber each day |
+| Skitter | Your push reaches two times farther | 2 bulbfruit | Skitters do not hunt you |
+| Orrun | You see its stress when you ride it | 3 glowsap | Your run and jumps do not upset it |
+
+The menu page "Creatures" shows what you know. If you free the thorn burr, the Orrun also trusts you.
 
 ## Task for 2 players: the thorn burr
 
