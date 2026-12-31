@@ -1,0 +1,7 @@
+{
+  "skitter": {
+    "pack_size": 3, "pack_wait_s": 60, "spawn_m": 30, "speed": 5.5, "bite_damage": 6,
+    "bite_range_m": 1.6, "bite_cooldown_s": 1.8, "fire_fear_m": 10, "give_up_m": 70,
+    "push_range_m": 3.5, "push_flee_s": 4
+  }
+}

@@ -100,3 +100,36 @@ func test_closing_while_chunks_build_does_not_hang() -> void:
 	check(not game.planet_view.is_settled(), "chunks are still building")
 	game.queue_free()
 	await frames(2)
+
+
+func test_a_save_made_on_the_orrun_loads_on_the_orrun() -> void:
+	var path := "user://test_ride.dat"
+	var game := await _start()
+	game.player.mode = "ride"
+	game.player.ride_local = Vector3(2.0, 0.0, 6.0)
+	await frames(10)
+	game.save_path = path
+	game.save_game()
+	var saved: Vector3 = game.player.ride_local
+	await _end(game)
+	var again := await _start()
+	again.save_path = path
+	check(again.load_game(), "load")
+	await frames(30)
+	check_eq(again.player.mode, "ride", "still riding")
+	check(again.player.ride_local.distance_to(saved) < 0.05, "same place on the back")
+	await _end(again)
+	DirAccess.remove_absolute(path)
+
+
+func test_the_glider_slows_a_fall() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	game.sim.players[1].inventory["glider"] = 1
+	player.spawn(game.sim.planet.surface_point(player.upos.normalized(), 60.0), game.sim.ship_pos)
+	game.input_override.jump = true
+	await frames(180)
+	check(player.gliding, "gliding")
+	check(player.velocity.dot(player.up_vector()) > -2.5, "slow sink")
+	check(game.sim.planet.altitude(player.upos) > 20.0, "still in the air after 3 s")
+	await _end(game)

@@ -65,6 +65,31 @@ static func _frond() -> LowPoly:
 	return m
 
 
+## The Elder Belltree, 250 m tall. It is visible from most of the region.
+static func elder() -> ArrayMesh:
+	var m := LowPoly.new()
+	var bark := Color(0.40, 0.28, 0.46)
+	m.tube(Vector3(0, -8, 0), Vector3(4, 90, 2), 14.0, 9.0, 11, bark)
+	m.tube(Vector3(4, 90, 2), Vector3(-2, 180, -1), 9.0, 6.0, 11, bark)
+	m.tube(Vector3(-2, 180, -1), Vector3(0, 232, 0), 6.0, 2.5, 9, bark)
+	for i in 7:
+		var a := TAU * i / 7.0
+		m.tube(Vector3(cos(a) * 34.0, -6, sin(a) * 34.0), Vector3(cos(a) * 9.0, 22, sin(a) * 9.0), 2.0, 5.0, 6, bark)
+	for i in 14:
+		var a := i * 2.4
+		var y := 120.0 + 7.5 * i
+		var reach := 62.0 - 2.2 * i
+		var root := Vector3(0, y, 0)
+		var tip := Vector3(cos(a) * reach, y + 14.0, sin(a) * reach)
+		m.tube(root, tip, 2.6, 1.0, 6, bark)
+		var hang := tip + Vector3(0, -20, 0)
+		m.tube(tip, hang + Vector3(0, 8, 0), 0.6, 0.5, 4, bark)
+		m.tube(hang + Vector3(0, 8, 0), hang + Vector3(0, -5, 0), 3.0, 12.0, 10, Color(0.20, 0.72, 0.68))
+		m.blob(hang + Vector3(0, -6, 0), Vector3(4.5, 3.0, 4.5), Color(1.0, 0.85, 0.45, 0.2), 7, 4)
+	m.blob(Vector3(0, 240, 0), Vector3(38, 14, 38), Color(0.14, 0.58, 0.56), 12, 5)
+	return m.mesh(LowPoly.material(1.8))
+
+
 static func _blades(m: LowPoly, count: int, height: float, width: float, color: Color) -> void:
 	for i in count:
 		var a := TAU * i / count + i * 0.7

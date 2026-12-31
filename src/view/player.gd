@@ -30,7 +30,9 @@ var _hop := 0.0
 var _hop_speed := 0.0
 var _fall_speed := 0.0
 var _walk_phase := 0.0
-var _deaths := 0
+var _warps := 0
+var gliding := false
+var _glider := Node3D.new()
 
 
 func setup(game: GameSim, session: NetSession, orrun: CreatureView) -> void:
@@ -68,6 +70,23 @@ func spawn(pos: DVec3, face: DVec3) -> void:
 	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
 
 
+## Put the player back where a save left them, also on the Orrun or in the ship.
+func restore(p: Dictionary, view: Dictionary) -> void:
+	_warps = p.warps
+	spawn(p.pos, sim.ship_pos)
+	heading = view.heading
+	pitch = view.pitch
+	ride_local = view.ride
+	if p.in_ship:
+		mode = "ship"
+		ship_velocity = Vector3.ZERO
+	elif view.mode == "ride" or view.mode == "climb":
+		mode = "ride"
+		ride_local.y = sim.creature.deck_height(ride_local.x, ride_local.z)
+		upos = sim.creature.to_universe(ride_local)
+		position = upos.sub(origin).to_v3() + up_vector() * HALF_HEIGHT
+
+
 func state() -> Dictionary:
 	return sim.players[net.local_id()]
 
@@ -101,14 +120,24 @@ func _build_model() -> void:
 		limb.position = Vector3(spec[0], spec[1], 0)
 		_model.add_child(limb)
 		_limbs.append(limb)
+	var g := LowPoly.new()
+	var cloth := Color(0.55, 0.85, 0.80)
+	for side: float in [-1.0, 1.0]:
+		g.tri(Vector3(0, 1.45, -0.4), Vector3(side * 2.3, 1.2, 0.5), Vector3(0, 1.4, 0.6), cloth, Vector3(0, 0, 0))
+		g.tube(Vector3(side * 0.35, 0.4, 0), Vector3(side * 0.9, 1.3, 0.1), 0.03, 0.03, 4, Color(0.3, 0.2, 0.2))
+	g.instance(mat, _glider)
+	_glider.visible = false
+	_model.add_child(_glider)
 
 
 func step(dt: float, input: PlayerInput) -> void:
 	var p := state()
-	if p.deaths != _deaths:
-		_deaths = p.deaths
+	if p.warps != _warps:
+		_warps = p.warps
 		spawn(p.pos, sim.ship_pos)
 	_look(input)
+	if mode != "walk":
+		gliding = false
 	match mode:
 		"walk":
 			_walk(dt, input, p)
@@ -161,6 +190,12 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 			vertical = up * sqrt(2.0 * gravity * float(rules.jump_height_m))
 	else:
 		vertical -= up * gravity * dt
+	# Hold jump while falling to open the glider.
+	gliding = input.jump and not swimming and not is_on_floor() and velocity.dot(up) < -1.0 \
+			and p.inventory.get("glider", 0) > 0
+	if gliding:
+		flat = flat.lerp(heading * float(rules.glide_speed), 1.0 - exp(-3.0 * dt))
+		vertical = -up * float(rules.glide_sink)
 	velocity = flat + vertical
 	_fall_speed = maxf(0.0, -velocity.dot(up))
 	var was_air := not is_on_floor()
@@ -278,6 +313,7 @@ func leave_ship() -> void:
 
 func _pose(up: Vector3, face: Vector3, dt: float) -> void:
 	_model.visible = not first_person
+	_glider.visible = gliding
 	face = face - up * face.dot(up)
 	if face.length() < 0.01:
 		face = heading

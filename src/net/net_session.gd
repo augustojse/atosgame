@@ -6,11 +6,14 @@ extends Node
 const PORT := 24565
 const MAX_PLAYERS := 4
 const SEND_INTERVAL := 0.05
+## The full state is larger, so it goes less often and after each action.
+const FULL_INTERVAL := 0.5
 
 var sim: GameSim
 var active := false
 
 var _timer := 0.0
+var _full_timer := FULL_INTERVAL
 
 
 func host(port: int = PORT) -> Error:
@@ -50,6 +53,7 @@ func request(action: Dictionary) -> void:
 			_server_action.rpc_id(1, action)
 	else:
 		sim.submit(local_id(), action)
+		_full_timer = FULL_INTERVAL
 
 
 func _process(dt: float) -> void:
@@ -61,7 +65,12 @@ func _process(dt: float) -> void:
 	_timer = 0.0
 	if multiplayer.is_server():
 		if multiplayer.get_peers().size() > 0:
-			_client_state.rpc(sim.snapshot())
+			_full_timer += SEND_INTERVAL
+			if _full_timer >= FULL_INTERVAL:
+				_full_timer = 0.0
+				_client_state.rpc(sim.snapshot())
+			else:
+				_client_motion.rpc(sim.motion_snapshot())
 	elif sim.players.has(local_id()):
 		var p: Dictionary = sim.players[local_id()]
 		_server_motion.rpc_id(1, p.pos.to_array(), p.sprinting, p.climbing, p.riding)
@@ -75,6 +84,7 @@ func _connected() -> bool:
 func _server_action(action: Dictionary) -> void:
 	if multiplayer.is_server():
 		sim.submit(multiplayer.get_remote_sender_id(), action)
+		_full_timer = FULL_INTERVAL
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -85,5 +95,10 @@ func _server_motion(pos: PackedFloat64Array, sprinting: bool, climbing: bool, ri
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
+func _client_motion(state: Dictionary) -> void:
+	sim.apply_motion(state, local_id())
+
+
+@rpc("authority", "call_remote", "reliable")
 func _client_state(state: Dictionary) -> void:
 	sim.apply_snapshot(state, local_id())

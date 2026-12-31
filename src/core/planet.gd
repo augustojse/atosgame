@@ -22,6 +22,10 @@ var _mountain := FastNoiseLite.new()
 var _hill := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _biome := FastNoiseLite.new()
+var _ridge := FastNoiseLite.new()
+var _canyon_from: DVec3
+var _canyon_axis: DVec3
+var _canyon_side: DVec3
 
 
 func _init(cfg: Dictionary) -> void:
@@ -34,6 +38,8 @@ func _init(cfg: Dictionary) -> void:
 	_setup(_hill, 3, float(cfg.hill_wavelength_m), 3)
 	_setup(_detail, 4, float(cfg.detail_wavelength_m), 2)
 	_setup(_biome, 5, 3000.0, 2)
+	_setup(_ridge, 6, float(cfg.ridge_wavelength_m), 1)
+	_place_canyon()
 
 
 func _setup(noise: FastNoiseLite, offset: int, wavelength: float, octaves: int) -> void:
@@ -58,6 +64,16 @@ static func face_direction(face: int, a: float, b: float) -> DVec3:
 
 
 func height(dir: DVec3) -> float:
+	var h := _shape(dir, base_height(dir))
+	var cut := canyon_depth_factor(dir)
+	if cut > 0.0:
+		# The floor stays above sea level.
+		h = lerpf(h, maxf(3.0, h - float(config.canyon_depth_m)), cut)
+	return h
+
+
+## Continents, mountains and hills, before each biome shapes its own land.
+func base_height(dir: DVec3) -> float:
 	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
 	var c := _continent.get_noise_3dv(p) + float(config.land_bias)
 	var h := c * float(config.continent_height_m)
@@ -68,6 +84,80 @@ func height(dir: DVec3) -> float:
 	h += _hill.get_noise_3dv(p) * float(config.hill_height_m) * (0.3 + 0.7 * coast)
 	h += _detail.get_noise_3dv(p) * float(config.detail_height_m)
 	return h
+
+
+## Each biome has its own landform. The weights fade so borders are smooth.
+func _shape(dir: DVec3, base: float) -> float:
+	# Coasts keep their shape.
+	var land := smoothstep(0.5, 6.0, base)
+	if land <= 0.0:
+		return base
+	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
+	var b := _biome.get_noise_3dv(p)
+	var high := smoothstep(float(config.highland_height_m) - 15.0,
+			float(config.highland_height_m) + 15.0, base)
+	var low := (1.0 - high) * land
+	var fen := low * (1.0 - smoothstep(-0.17, -0.11, b)) * (1.0 - smoothstep(16.0, 26.0, base))
+	var steppe := low * smoothstep(0.09, 0.15, b)
+	var h := base
+	if fen > 0.0:
+		# A flat basin with shallow pools.
+		h = lerpf(h, 0.7 + _ridge.get_noise_3dv(p * 4.0) * 2.4, fen)
+	if steppe > 0.0:
+		# Open flats crossed by sharp, thin ridges.
+		var crest := pow(1.0 - absf(_ridge.get_noise_3dv(p)), 10.0)
+		var flat := h - _hill.get_noise_3dv(p) * float(config.hill_height_m) * 0.7
+		h = lerpf(h, flat + crest * float(config.ridge_height_m), steppe)
+	if high > 0.0:
+		# Terraces: flat shelves joined by cliffs.
+		var step_m := float(config.terrace_step_m)
+		var level := floorf(h / step_m)
+		var terraced := (level + smoothstep(0.6, 0.9, h / step_m - level)) * step_m
+		h = lerpf(h, terraced, high)
+	return h
+
+
+## 0 outside the canyon, 1 on its floor.
+func canyon_depth_factor(dir: DVec3) -> float:
+	if _canyon_from == null:
+		return 0.0
+	var length := float(config.canyon_length_m) / radius
+	var along := dir.dot(_canyon_axis)
+	if dir.dot(_canyon_from) < 0.5 or along < -0.1 or along > length + 0.1:
+		return 0.0
+	var t := clampf(along / length, 0.0, 1.0)
+	var bend := sin(t * TAU) * 45.0
+	var across := absf(dir.dot(_canyon_side) * radius - bend)
+	var width := float(config.canyon_width_m) * 0.5
+	if across >= width:
+		return 0.0
+	var ends := smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.85, 1.0, t))
+	return (1.0 - smoothstep(0.35, 1.0, across / width)) * ends
+
+
+## A point on the canyon floor, for tools and tests.
+func canyon_center() -> DVec3:
+	var half := float(config.canyon_length_m) / radius * 0.5
+	return _canyon_from.add(_canyon_axis.scaled(half)).normalized()
+
+
+## The canyon crosses the highest land found. The seed fixes its place.
+func _place_canyon() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 11
+	var best := DVec3.new(0, 0, 1)
+	var best_h := -1e9
+	for i in 600:
+		var d := face_direction(rng.randi_range(0, 5), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9))
+		var h := base_height(d)
+		if h > best_h:
+			best_h = h
+			best = d
+	var side := best.tangent()
+	var half := float(config.canyon_length_m) / radius * 0.5
+	_canyon_from = best.sub(side.scaled(half)).normalized()
+	_canyon_axis = side.sub(_canyon_from.scaled(side.dot(_canyon_from))).normalized()
+	_canyon_side = _canyon_from.cross(_canyon_axis).normalized()
 
 
 ## Universe position of the ground (seabed where under water) along a direction.
@@ -81,7 +171,8 @@ func altitude(pos: DVec3) -> float:
 
 
 ## "forest", "steppe", "fen" or "highlands".
-func biome(dir: DVec3, h: float) -> String:
+func biome(dir: DVec3) -> String:
+	var h := base_height(dir)
 	if h > float(config.highland_height_m):
 		return "highlands"
 	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
@@ -96,11 +187,13 @@ func color(dir: DVec3, h: float, slope: float) -> Color:
 	if h < 1.2:
 		return Color(0.80, 0.70, 0.52)
 	if slope > 0.3:
-		return Color(0.40, 0.34, 0.44)
+		# Banded rock on cliffs and canyon walls.
+		var band := 0.06 if fposmod(h, 9.0) < 4.5 else -0.04
+		return Color(0.46 + band, 0.34 + band * 0.5, 0.42)
 	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
 	var shade := _detail.get_noise_3dv(p * 0.37) * 0.12
 	var base: Color
-	match biome(dir, h):
+	match biome(dir):
 		"forest":
 			base = Color(0.20, 0.56, 0.44)
 		"steppe":
@@ -149,6 +242,6 @@ func find_spawn() -> DVec3:
 		if not found_fallback:
 			fallback = d
 			found_fallback = true
-		if biome(d, h) == "forest" and (near_water(d, 90.0) or near_water(d, 150.0)):
+		if biome(d) == "forest" and (near_water(d, 90.0) or near_water(d, 150.0)):
 			return d
 	return fallback

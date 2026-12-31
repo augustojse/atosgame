@@ -133,3 +133,96 @@ func test_snapshot_copies_state_to_a_client() -> void:
 	check_eq(client.count(1, "stone"), 7, "inventory")
 	check_eq(client.repaired.size(), 3, "repairs")
 	check(client.creature.pos.distance_to(host.creature.pos) < 0.001, "creature")
+
+
+func test_save_and_load_keep_player_changes() -> void:
+	var path := "user://test_save.dat"
+	var sim := _game()
+	_give(sim, {"stone": 9})
+	sim.buildings.append({"kind": "campfire", "pos": sim.players[1].pos.copy()})
+	sim.harvested["x"] = 99999.0
+	sim.submit(1, {"type": "debug_repair"})
+	sim.creature.route_time = 123.0
+	check_eq(SaveGame.write(sim, {"mode": "walk"}, path), OK, "write")
+	var other := GameSim.create()
+	var data := SaveGame.read(other, path)
+	check(not data.is_empty(), "read")
+	SaveGame.apply(other, data)
+	check_eq(other.count(1, "stone"), 9, "inventory")
+	check_eq(other.buildings.size(), 1, "building")
+	check(other.is_harvested("x"), "harvested node")
+	check_eq(other.repaired.size(), 3, "repairs")
+	check_near(other.creature.route_time, 123.0, 0.001, "Orrun route")
+	check(other.players[1].pos.distance_to(sim.players[1].pos) == 0.0, "position is exact")
+	DirAccess.remove_absolute(path)
+
+
+func test_a_broken_save_is_ignored() -> void:
+	var path := "user://test_broken.dat"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("not a save")
+	file.close()
+	check(SaveGame.read(GameSim.create(), path).is_empty(), "ignored")
+	DirAccess.remove_absolute(path)
+
+
+func test_night_is_cold_except_at_a_fire() -> void:
+	var sim := _game()
+	sim.clock = float(sim.planet.config.day_length_s) * 0.8
+	sim.tick(0.1)
+	check(sim.players[1].cold, "cold at night")
+	sim.buildings.append({"kind": "campfire", "pos": sim.players[1].pos.copy()})
+	sim.tick(0.1)
+	check(not sim.players[1].cold, "warm at the fire")
+
+
+func test_death_leaves_a_pack_that_can_be_taken_back() -> void:
+	var sim := _game()
+	_give(sim, {"stone": 5})
+	var where: DVec3 = sim.players[1].pos.copy()
+	sim.players[1].health = 0.0
+	sim.tick(0.1)
+	check_eq(sim.count(1, "stone"), 0, "inventory dropped")
+	check_eq(sim.packs.size(), 1, "one pack")
+	sim.players[1].pos = sim.packs[0].pos.copy()
+	check(sim.submit(1, {"type": "take_pack"}), "take it")
+	check_eq(sim.count(1, "stone"), 5, "inventory back")
+	check(sim.packs.is_empty() and where != null, "pack gone")
+
+
+func test_removing_a_building_returns_the_materials() -> void:
+	var sim := _game()
+	_give(sim, {"stone": 4, "reedwood": 5})
+	check(sim.submit(1, {"type": "build", "kind": "campfire"}), "build")
+	check(sim.submit(1, {"type": "remove"}), "remove")
+	check_eq(sim.count(1, "stone"), 4, "stone back")
+	check(sim.buildings.is_empty(), "gone")
+
+
+func _fen_point(sim: GameSim) -> DVec3:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 20000:
+		var d := Planet.face_direction(rng.randi_range(0, 5), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+		if sim.planet.height(d) > 0.3 and sim.planet.biome(d) == "fen":
+			return sim.planet.surface_point(d)
+	return null
+
+
+func test_skitters_hunt_in_the_fen_at_night_and_fear_fire() -> void:
+	var sim := _game()
+	var fen := _fen_point(sim)
+	check(fen != null, "the planet has a fen")
+	sim.players[1].pos = fen
+	sim.tick(0.1)
+	check(sim.skitters.pack.is_empty(), "none by day")
+	sim.clock = float(sim.planet.config.day_length_s) * 0.7
+	for i in 150:
+		sim.tick(0.1)
+	check_eq(sim.skitters.pack.size(), 3, "a pack of three")
+	check(sim.players[1].health < 100.0, "they bite")
+	sim.buildings.append({"kind": "campfire", "pos": sim.players[1].pos.copy()})
+	for i in 40:
+		sim.tick(0.1)
+	for s in sim.skitters.pack:
+		check(s.pos.distance_to(fen) > 8.0, "kept away by fire")

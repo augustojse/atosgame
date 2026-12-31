@@ -44,10 +44,10 @@ func _ready() -> void:
 	_place(_help, Control.PRESET_BOTTOM_RIGHT, Vector2(-330, -150), 12)
 	_help.text = "WASD move, mouse look, Shift sprint, Space jump\n" \
 		+ "E use / climb (hold), Q drink, F eat, C fill flask\n" \
-		+ "1 cutter, 2 flask, 3 plate, 4 fuel cell, 5 roast\n" \
+		+ "1 cutter, 2 flask, 3 plate, 4 fuel cell, 5 roast, 6 glider\n" \
 		+ "F1 campfire, F2 workbench, F3 smelter, F4 bed\n" \
-		+ "R repair, V camera, Esc mouse, H hide help\n" \
-		+ "Ship: Space up, Ctrl down"
+		+ "R repair, X remove, F5 save, V camera, Esc mouse, H help\n" \
+		+ "Space (hold) glide. Ship: Space up, Ctrl down"
 	for label: Label in [_prompt, _message]:
 		_styled(label, 20)
 		label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -88,6 +88,8 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float) -> v
 	var alt := sim.planet.altitude(p.pos)
 	var lines := "%s   %s   altitude %d m" % [sim.planet.config.name,
 			"night" if sim.is_night() else "day", roundi(alt)]
+	if p.cold:
+		lines += "   cold"
 	if p.in_ship:
 		lines += "   speed %d m/s" % roundi(speed)
 	if sim.creature.warning_left > 0.0:

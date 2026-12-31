@@ -22,7 +22,7 @@ func test_spawn_is_dry_forest_near_water() -> void:
 	var p := _planet()
 	var d := p.find_spawn()
 	check(p.height(d) > 0.0, "spawn above water")
-	check_eq(p.biome(d, p.height(d)), "forest", "spawn biome")
+	check_eq(p.biome(d), "forest", "spawn biome")
 	check(p.near_water(d, 90.0) or p.near_water(d, 150.0), "water within 150 m")
 
 
@@ -61,3 +61,20 @@ func test_scatter_is_deterministic_and_findable() -> void:
 	check_eq(again.size(), items.size(), "same count")
 	check_eq(Scatter.find(p, items[0].id).kind, items[0].kind, "find by id")
 	check(Scatter.find(p, "9:9:9:9:9").is_empty(), "a bad id finds nothing")
+
+
+func test_the_highlands_have_a_deep_canyon() -> void:
+	var p := _planet()
+	var mid := p.canyon_center()
+	var floor_height := 1e9
+	var rim_height := -1e9
+	var side := mid.tangent()
+	var other := mid.cross(side)
+	for axis: DVec3 in [side, other]:
+		for i in range(-30, 31):
+			var d := mid.add(axis.scaled(i * 6.0 / p.radius)).normalized()
+			if p.canyon_depth_factor(d) > 0.9:
+				floor_height = minf(floor_height, p.height(d))
+			elif p.canyon_depth_factor(d) == 0.0:
+				rim_height = maxf(rim_height, p.height(d))
+	check(rim_height - floor_height > 40.0, "canyon depth %f m" % (rim_height - floor_height))
