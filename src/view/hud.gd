@@ -46,7 +46,7 @@ func _ready() -> void:
 		+ "E use / climb (hold), Q drink, F eat, C fill flask\n" \
 		+ "1 cutter, 2 flask, 3 plate, 4 fuel cell, 5 roast, 6 glider\n" \
 		+ "F1 campfire, F2 workbench, F3 smelter, F4 bed\n" \
-		+ "R repair, X remove, F5 save, V camera, Esc mouse, H help\n" \
+		+ "R repair, X remove, F5 save, V camera, M sound, H help\n" \
 		+ "Space (hold) glide. Ship: Space up, Ctrl down"
 	for label: Label in [_prompt, _message]:
 		_styled(label, 20)
