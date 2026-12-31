@@ -64,7 +64,7 @@ The "Build first playable planet" thread owns its current list (saving, landform
 Its order does not change. Start these items after it releases `src/`.
 
 - [x] **A1. Measure.** A benchmark route through the real game. It records frame times, load time, hitches and memory. Done when one command writes a report from `ajse-nitrok`. Proof: `bash tools/bench.sh --gpu 1 --minutes 10` wrote [this report](qa/evidence/bench/2026-12-31-0749-ajse-nitrok/report.md) (commit aa9ac68, power-saver profile).
-- [ ] **A2. Fix performance** until the targets pass on the report from A1. _Taken by the thread "Build first playable planet"._
+- [x] **A2. Fix performance** until the targets pass on the report from A1. Passed on the PC at 4128d14: 95th percentile 14.6 ms, no frame above 50 ms in 10 minutes.
 - [x] **A3. Art guide** in `design/art-guide.md`: palette, shape rules, light, fog, glow. Proof: `production/qa/evidence/art-*.png` and `tests/unit/art_test.gd`. Augusto has not reviewed the look.
 - [x] **A4. Light and sky:** shadows, fog, night glow, clouds, within the frame budget. Proof: `production/qa/evidence/sky-*.png`. The frame budget needs a check on the PC.
 - [x] **A5. Ground detail:** grass, rocks and plant groups that move in wind. Proof: `tests/unit/ground_test.gd` and `production/qa/evidence/ground-*.png`. The frame budget needs a check on the PC.

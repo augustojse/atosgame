@@ -394,7 +394,9 @@ func _rebase(new_origin: DVec3) -> void:
 	player.rebase(origin)
 	planet_view.rebase(origin)
 	ground_detail.rebase(origin)
-	# The elder is solid, so it must move in the same step as the player.
+	# The elder and the ship are solid, so they must move in the same step as
+	# the player.
+	_update_ship()
 	_update_landmarks()
 	_elder.get_child(1).force_update_transform()
 
@@ -631,6 +633,7 @@ func _update_ship() -> void:
 	ship_view.transform = Transform3D(basis, pos.sub(origin).to_v3())
 	ship_view.visible = not (flying and player.first_person)
 	ship_view.show_repairs(sim.repaired)
+	ship_view.set_solid(not flying)
 
 
 func _update_sky() -> void:

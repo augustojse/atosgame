@@ -1,0 +1,47 @@
+# Playtest, about 20 minutes (plan items A7 and A10)
+
+Run the game as in [how-to-play.md](how-to-play.md). Choose "New game" if the menu offers it.
+Write one line for each problem: what you did, what you saw, what you expected.
+
+## Start (5 minutes)
+1. Follow the steps at the top of the screen.
+2. Gather 3 stone and 4 fiber. Make a cutter (key 1).
+3. Build a campfire (F1).
+
+Judge:
+- Did you know what to do at each moment?
+- Do walk, run and jump feel right? Does the astronaut look alive?
+- Is the camera in the way?
+
+## The Orrun (8 minutes)
+The Orrun is the giant animal. From the start, turn your back to the ship.
+It is about 300 m away, and it walks.
+
+1. Sprint to it. Stand near a foot.
+2. Hold E at a leg, and climb to the back.
+3. Stay on while it shakes (hold E). Pick a skyseed pod.
+4. Get down. Use the glider if you made one.
+
+Judge (A7):
+- Do its feet touch the ground in a way that looks right?
+- Does it feel heavy? Is it too slow or too fast?
+- Does its sound fit its size? Do you hear it before you see it?
+- Is the warning before a shake clear?
+- Does it react to you in a way that you notice?
+
+## To orbit (4 minutes)
+The full repair takes a long time. Press F9 to repair the ship for this test.
+
+1. Go to the ship and press E.
+2. Fly up (Space) until 2000 m. Then fly down and land.
+
+Judge (A10):
+- Is flight easy to control? Is landing easy?
+- Does the world look good from the air?
+
+## At the end (3 minutes)
+- What was the best moment?
+- What was the worst moment?
+- Would you play for one more hour? If not, why?
+- Sound and music: keep, change or remove?
+- Look: does it match what you want? See [the art guide](../design/art-guide.md).
