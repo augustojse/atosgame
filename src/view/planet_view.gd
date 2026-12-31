@@ -34,6 +34,8 @@ var _arrived: Array = []
 var _mutex := Mutex.new()
 var _cells := {}
 var _frame := 0
+## The frame of the last choice of detail levels.
+var _selected_at := 0
 var _scatter_at := DVec3.new()
 var _harvest_stamp := -1
 var _max_tasks := clampi(OS.get_processor_count() - 1, 2, 12)
@@ -116,6 +118,7 @@ func _select(view_pos: DVec3) -> void:
 	FrameLog.add("detail level checks", 1)
 	_dirty = false
 	_shown_from = view_pos.copy()
+	_selected_at = _frame
 	_queue.clear()
 	var shown: Array[Vector4i] = []
 	for root in Quadtree.roots():
@@ -238,7 +241,9 @@ func _forget() -> void:
 	if _frame % 60 != 0:
 		return
 	for n: Vector4i in _chunks.keys():
-		if _frame - _chunks[n].used > FORGET_FRAMES:
+		# Age counts from the last choice. A player who stands still makes no new
+		# choice, and the chunks on the screen must stay.
+		if _selected_at - _chunks[n].used > FORGET_FRAMES:
 			_chunks[n].node.queue_free()
 			_chunks.erase(n)
 
