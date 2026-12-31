@@ -22,7 +22,7 @@ func _ready() -> void:
 func _settle(extra: int = 8) -> void:
 	for i in 4000:
 		await get_tree().process_frame
-		if i > 3 and game.planet_view.is_settled():
+		if i > 3 and game.planet_view.is_settled() and not game.is_loading():
 			break
 	for i in extra:
 		await get_tree().process_frame

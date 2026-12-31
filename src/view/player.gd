@@ -134,7 +134,9 @@ func _build_model() -> void:
 	var cloth := Color(0.55, 0.85, 0.80)
 	for side: float in [-1.0, 1.0]:
 		g.tri(Vector3(0, 1.45, -0.4), Vector3(side * 2.3, 1.2, 0.5), Vector3(0, 1.4, 0.6), cloth, Vector3(0, 0, 0))
-		g.tube(Vector3(side * 0.35, 0.4, 0), Vector3(side * 0.9, 1.3, 0.1), 0.03, 0.03, 4, Color(0.3, 0.2, 0.2))
+		# A strut from each hand to the wing.
+		var grip := PlayerModel.GLIDE_GRIP * Vector3(side, 1, 1) - Vector3(0, HALF_HEIGHT, 0)
+		g.tube(grip - Vector3(0, 0.08, 0), Vector3(side * 1.0, 1.29, 0.1), 0.035, 0.035, 4, Color(0.3, 0.2, 0.2))
 	g.instance(mat, _glider)
 	_glider.visible = false
 	_model.add_child(_glider)

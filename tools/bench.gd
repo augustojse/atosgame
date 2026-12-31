@@ -78,7 +78,7 @@ func _move_to(pos: DVec3, face: DVec3) -> void:
 func _settle() -> void:
 	for i in 100000:
 		await get_tree().process_frame
-		if i > 3 and game.planet_view.is_settled():
+		if i > 3 and game.planet_view.is_settled() and not game.is_loading():
 			return
 
 
