@@ -46,6 +46,8 @@ var _packs: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
 var _loading: Label
+## Frames that the finished world has been drawn behind the loading cover.
+var _shown_frames := 0
 var settings := Settings.new()
 var menu := GameMenu.new()
 var tutorial := Tutorial.new()
@@ -510,13 +512,27 @@ func _setup_loading() -> void:
 	layer.layer = 10
 	layer.add_child(cover)
 	add_child(layer)
+	# The cover hides the world, so do not draw it. The build takes a number
+	# of frames, and short frames finish it sooner.
+	get_viewport().disable_3d = true
+
+
+## True until the loading cover is gone.
+func is_loading() -> bool:
+	return _loading != null
 
 
 func _update_loading() -> void:
 	if _loading == null:
 		return
 	_loading.text = "Landing on %s..." % sim.planet.config.name
-	if Engine.get_process_frames() > 5 and planet_view.is_settled():
+	if get_viewport().disable_3d:
+		if Engine.get_process_frames() > 5 and planet_view.is_settled():
+			get_viewport().disable_3d = false
+		return
+	# The first drawn frames compile shaders. Keep them behind the cover.
+	_shown_frames += 1
+	if _shown_frames >= 3:
 		_loading.get_parent().get_parent().queue_free()
 		_loading = null
 
