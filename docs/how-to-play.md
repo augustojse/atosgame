@@ -73,6 +73,15 @@ You get experience (XP) from the things that you do. Every 2 levels give 1 talen
 
 To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
 
+## Long trips
+
+The build menu (B) has two camp items for trips.
+
+| Item | Cost | Use |
+|---|---|---|
+| Tent | 12 fiber, 4 reedwood | It keeps you warm at night when you stand in it |
+| Beacon | 3 ferrite, 4 reedwood, 2 glowsap | It shows a tall light. The screen shows the distance and the side of the nearest beacon |
+
 ## Ride a ridgehopper
 
 1. Make friends with the herd: watch it, then give it 1 bulbfruit.

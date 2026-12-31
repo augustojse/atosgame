@@ -207,7 +207,12 @@ func _skill_rows() -> Array:
 func herd_place() -> String:
 	if sim.hoppers.herd.is_empty():
 		return ""
-	var to: Vector3 = sim.hoppers.herd[0].pos.sub(player.upos).to_v3()
+	return place_from_here(sim.hoppers.herd[0].pos)
+
+
+## A distance and a side, such as "90 m to your left".
+func place_from_here(at: DVec3) -> String:
+	var to: Vector3 = at.sub(player.upos).to_v3()
 	var up := player.up_vector()
 	var flat := (to - up * to.dot(up)).normalized()
 	var ahead := flat.dot(player.heading)
@@ -642,6 +647,8 @@ func _process(dt: float) -> void:
 	_update_landmarks()
 	_update_loading()
 	soundscape.update(dt, origin)
+	var beacon := sim.nearest_beacon(player.upos, 30.0)
+	hud.beacon = "" if beacon == null else "Beacon %s" % place_from_here(beacon)
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length(), pad,
 			"" if menu.is_open() else tutorial.text(pad))
 	FrameLog.time("process ms", frame_mark)
@@ -1087,6 +1094,21 @@ func _make_building(kind: String) -> Node3D:
 			m.tube(Vector3(0, -0.2, 0), Vector3(0, 1.8, 0), 1.0, 0.55, 7, rock)
 			m.tube(Vector3(0, 1.8, 0), Vector3(0, 2.3, 0), 0.3, 0.3, 6, rock.darkened(0.3))
 			m.blob(Vector3(0, 0.5, -0.85), Vector3(0.35, 0.3, 0.2), Color(1.0, 0.45, 0.1, 0.0), 6, 3)
+		"tent":
+			var cloth := Color(0.75, 0.40, 0.28)
+			for side: float in [-1.0, 1.0]:
+				m.tri(Vector3(0, 1.9, -1.1), Vector3(side * 1.4, 0, -1.1), Vector3(side * 1.4, 0, 1.1),
+						cloth, Vector3(0, 0.5, 0))
+				m.tri(Vector3(0, 1.9, -1.1), Vector3(side * 1.4, 0, 1.1), Vector3(0, 1.9, 1.1),
+						cloth, Vector3(0, 0.5, 0))
+			# The back is closed.
+			m.tri(Vector3(0, 1.9, 1.1), Vector3(-1.4, 0, 1.1), Vector3(1.4, 0, 1.1),
+					cloth.darkened(0.25), Vector3(0, 0.8, 0))
+		"beacon":
+			m.tube(Vector3(0, -0.2, 0), Vector3(0, 2.0, 0), 0.2, 0.12, 6, wood.darkened(0.2))
+			m.blob(Vector3(0, 2.3, 0), Vector3(0.35, 0.45, 0.35), Color(0.45, 0.95, 1.0, 0.0), 6, 3)
+			# A thin beam that stands above the trees, to find the way back.
+			m.tube(Vector3(0, 2.6, 0), Vector3(0, 90.0, 0), 0.22, 0.05, 5, Color(0.35, 0.80, 0.95, 0.0))
 		_:
 			m.tube(Vector3(0, 0.25, -0.9), Vector3(0, 0.25, 0.9), 0.55, 0.55, 4, wood)
 			m.blob(Vector3(0, 0.75, 0), Vector3(0.5, 0.2, 0.9), Color(0.75, 0.68, 0.35), 6, 3)

@@ -249,3 +249,18 @@ func test_terrain_normals_are_valid_and_point_out() -> void:
 		if not n.is_finite() or absf(n.length() - 1.0) > 0.01 or n.dot(up) < 0.0:
 			bad += 1
 	check_eq(bad, 0, "bad normals")
+
+
+func test_a_tent_warms_and_a_far_beacon_is_found() -> void:
+	var sim := GameSim.create()
+	var p: Dictionary = sim.add_player(1)
+	while not sim.is_night_at(p.pos):
+		sim.clock += 30.0
+	check(not sim._is_warm(p), "cold at night")
+	p.inventory = {"fiber": 12, "reedwood": 8, "ferrite": 3, "glowsap": 2}
+	check(sim.submit(1, {"type": "build", "kind": "tent"}), "tent")
+	check(sim._is_warm(p), "warm in the tent")
+	check(sim.submit(1, {"type": "build", "kind": "beacon"}), "beacon")
+	check_eq(sim.nearest_beacon(p.pos, 30.0), null, "no pointer beside it")
+	var far := sim.planet.surface_point(p.pos.add(p.pos.tangent().scaled(300.0)).normalized(), 1.0)
+	check(sim.nearest_beacon(far, 30.0) != null, "found from far")
