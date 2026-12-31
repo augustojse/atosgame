@@ -3,6 +3,9 @@ extends Node3D
 ## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench, --new.
 
 const REBASE_DISTANCE := 500.0
+const FOG_DENSITY := 0.0008
+## Fog halves about every 170 m of height, so the land shows from the air.
+const FOG_HEIGHT_M := 250.0
 const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
 const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bulbfruit", "glider"]
 
@@ -472,11 +475,16 @@ func _update_sky() -> void:
 	_moon.visible = _moon.light_energy > 0.01
 	_env.ambient_light_color = Color(0.34, 0.38, 0.52).lerp(Color(0.55, 0.65, 0.80), daylight)
 	_env.ambient_light_energy = lerpf(1.15, 0.75, daylight)
-	_env.fog_density = 0.0008 * (1.0 - space) * (1.0 - space)
+	_env.fog_density = fog_density(sim.planet.altitude(player.upos), space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
 	_sky.set_shader_parameter("up_dir", up)
 	_sky.set_shader_parameter("sun_dir", sun)
 	_sky.set_shader_parameter("space", smoothstep(0.25, 1.0, space))
+
+
+## `space` is 0 on the ground and 1 above the atmosphere.
+static func fog_density(altitude: float, space: float) -> float:
+	return FOG_DENSITY * exp(-maxf(altitude, 0.0) / FOG_HEIGHT_M) * (1.0 - space) * (1.0 - space)
 
 
 func _update_buildings() -> void:
