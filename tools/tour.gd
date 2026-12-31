@@ -3,6 +3,7 @@ extends Node
 ## Use: godot --path . -- --shots=DIR (needs a display; Xvfb is enough).
 
 var out_dir := ""
+var _rows: Array[String] = []
 
 var game: Node3D
 var player: Player
@@ -44,11 +45,23 @@ func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	image.save_png(out_dir.path_join(name + ".png"))
-	print("shot %s: chunks %d, draw calls %d, triangles %d, video MB %d" % [name,
-		game.planet_view.visible_chunks(),
-		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
-		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	var chunks: int = game.planet_view.visible_chunks()
+	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var triangles := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var video := int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+	print("shot %s: chunks %d, draw calls %d, triangles %d, video MB %d" % [name, chunks, draws,
+		triangles, video])
+	_rows.append("| %s | %d | %d | %d | %d |" % [name, chunks, draws, triangles, video])
+
+
+## The render counts of each shot, as a section for the performance report.
+func _write_counts() -> void:
+	var file := FileAccess.open(out_dir.path_join("shots.md"), FileAccess.WRITE)
+	if file == null:
+		push_error("Cannot write shots.md: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_string("\n".join(["## Fixed screenshots", "",
+		"| Shot | Chunks | Draw calls | Triangles | Video MB |", "|---|---|---|---|---|"] + _rows) + "\n")
 
 
 func _near(point: DVec3, meters: float, turn: float) -> DVec3:
@@ -115,6 +128,7 @@ func _run() -> void:
 		player.pitch = spec[2]
 		player.ship_velocity = Vector3.ZERO
 		await _shot(spec[0])
+	_write_counts()
 	get_tree().quit()
 
 

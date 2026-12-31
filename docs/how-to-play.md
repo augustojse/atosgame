@@ -35,7 +35,8 @@ Co-op shares the world state. It does not draw the other players yet.
 ## Tests and screenshots
 - Tests: `godot --headless --path . --fixed-fps 60 -s res://tests/run_tests.gd`
 - Screenshots: `xvfb-run -a godot --path . -- --shots=/tmp/shots`
-- Frame times: `godot --path . --resolution 1920x1080 --gpu-index 1 -- --bench`
+- Performance report: `bash tools/bench.sh --gpu 1` (ajse-nitrok). The report goes to `production/qa/evidence/bench/`.
+- 10 minute route: `bash tools/bench.sh --gpu 1 --minutes 10`
 
 ## Not in this build
 Beacons and map, swimming stamina, the Orrun neck ramp, ship fuel use, hull damage, sound.
