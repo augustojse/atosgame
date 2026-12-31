@@ -13,5 +13,7 @@
   "reach_m": 4.0, "station_range_m": 8.0, "ship_range_m": 14.0,
   "inventory_stack": 50,
   "slot_count": 24,
+  "bite_min_s": 3, "bite_max_s": 8, "bite_window_s": 2.5,
+  "cooked_fish_restore": 35, "stew_restore": 60, "stew_water": 25,
   "air_s": 45, "air_refill_per_s": 20, "drown_damage_per_s": 8, "head_under_m": 1.8
 }

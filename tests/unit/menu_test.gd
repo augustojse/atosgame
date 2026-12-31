@@ -137,3 +137,19 @@ func test_tab_and_b_open_their_pages_and_close_them() -> void:
 	check(game.build_mode and game.piece_kind() == "wood_wall", "the build menu picks a piece")
 	game.queue_free()
 	await frames(2)
+
+
+func test_a_long_page_starts_at_the_top_and_can_scroll() -> void:
+	var menu := GameMenu.new()
+	menu.task_rows = func() -> Array:
+		var rows: Array = []
+		for i in 80:
+			rows.append("line %d" % i)
+		return rows
+	tree.root.add_child(menu)
+	menu.open("tasks")
+	await frames(4)
+	var scroll: ScrollContainer = menu.find_children("*", "ScrollContainer", true, false)[0]
+	check(scroll.get_v_scroll_bar().max_value > scroll.size.y, "taller than the screen")
+	check_eq(scroll.scroll_vertical, 0, "from the top")
+	menu.queue_free()
