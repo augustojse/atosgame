@@ -98,6 +98,17 @@ func test_walking_on_a_slope_keeps_the_floor() -> void:
 	await _end(game)
 
 
+## The first dry place from about `offset` meters away that a player can stand on.
+func _walkable_near(sim: GameSim, offset: float) -> DVec3:
+	var side := sim.ship_pos.tangent()
+	for i in 200:
+		var d := sim.ship_pos.add(side.scaled(offset + i * 5.0)).normalized()
+		var normal: Vector3 = sim.planet.ground(d, (1 << Scatter.level_for(sim.planet, 50.0)) * 24).normal
+		if sim.planet.height(d) > 1.0 and rad_to_deg(normal.angle_to(d.to_v3())) < 30.0:
+			return d
+	return sim.ship_pos.normalized()
+
+
 ## A dry place where the ground rises 1 to 2 m in 3 m.
 func _slope_near(sim: GameSim) -> DVec3:
 	var side := sim.ship_pos.tangent()
@@ -113,6 +124,50 @@ func _slope_near(sim: GameSim) -> DVec3:
 			if h > 3.0 and rise > 1.0 and rise < 2.0:
 				return sim.planet.surface_point(d)
 	return null
+
+
+## The computer test lost the floor when no collision shape was under the player.
+func test_a_cliff_cannot_be_walked_up() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var sim: GameSim = game.sim
+	# Stand in the canyon and walk into its wall.
+	var floor_dir := sim.planet.canyon_center()
+	player.spawn(sim.planet.surface_point(floor_dir, 0.3), sim.ship_pos)
+	game._rebase(player.upos.copy())
+	await _settle(game)
+	await frames(30)
+	var wall := floor_dir.add(sim.planet._canyon_side.scaled(0.05)).normalized()
+	var up := player.up_vector()
+	var toward := sim.planet.surface_point(wall).sub(player.upos).to_v3()
+	player.heading = (toward - up * toward.dot(up)).normalized()
+	var start := sim.planet.altitude(player.upos) + sim.planet.height(player.upos.normalized())
+	game.input_override.move = Vector2(0, 1)
+	await frames(1200)
+	var climbed := player.upos.length() - sim.planet.radius - start
+	var depth := float(sim.planet.config.canyon_depth_m)
+	check(climbed < depth * 0.6, "walked %f m up a canyon wall" % climbed)
+	await _end(game)
+
+
+## The computer test lost the floor when no collision shape was under the player.
+func test_there_is_a_floor_before_the_terrain_is_loaded() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var sim: GameSim = game.sim
+	for offset: float in [600.0, 1200.0]:
+		var far := _walkable_near(sim, offset)
+		player.spawn(sim.planet.surface_point(far, 0.3), sim.ship_pos)
+		game._rebase(player.upos.copy())
+		# No wait for the chunks here.
+		var on := 0
+		for i in 40:
+			await frames(1)
+			on += 1 if player.is_grounded() else 0
+		check(on > 25, "on the floor in %d of 40 frames, %f m away" % [on, offset])
+		var ground: Dictionary = sim.planet.ground(player.upos.normalized(), player.ground_cells)
+		check_near(player.upos.length(), float(ground.radius), 0.05, "feet on the drawn ground")
+	await _end(game)
 
 
 func test_climb_the_orrun_and_stand_without_drift() -> void:

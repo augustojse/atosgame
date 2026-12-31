@@ -120,6 +120,7 @@ func _want(player_pos: DVec3) -> void:
 
 
 func _add(cell: Vector4i) -> void:
+	FrameLog.add("grass cells built", 1)
 	var middle := Quadtree.center_direction(cell)
 	var center := middle.scaled(planet.radius + planet.height(middle))
 	var holder := Node3D.new()

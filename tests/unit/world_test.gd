@@ -35,6 +35,24 @@ func test_children_tile_their_parent() -> void:
 		check_near(c[2], b[2] * 0.5, 0.000001, "child width")
 
 
+## The player stands on Planet.ground(), so it must match the drawn triangles.
+func test_the_ground_under_the_player_is_the_drawn_mesh() -> void:
+	var planet := GameSim.create().planet
+	var level := Scatter.level_for(planet, 50.0)
+	var grid := 24
+	for dir: DVec3 in [DVec3.new(0.3, 0.2, 0.9).normalized(), DVec3.new(-0.8, 0.5, 0.1).normalized(),
+			DVec3.new(0.2, -0.9, -0.4).normalized(), planet.canyon_center()]:
+		var cell: Vector4i = Quadtree.nodes_near(planet, dir.scaled(planet.radius), level, 60.0)[0]
+		var chunk := ChunkBuilder.build(planet, cell, grid)
+		var center: DVec3 = chunk.center
+		var worst := 0.0
+		for t in range(0, chunk.faces.size(), 3 * 37):
+			var point: DVec3 = center.add_v3((chunk.faces[t] * 0.5 + chunk.faces[t + 1] * 0.3 + chunk.faces[t + 2] * 0.2))
+			var ground: Dictionary = planet.ground(point.normalized(), (1 << level) * grid)
+			worst = maxf(worst, absf(float(ground.radius) - point.length()))
+		check(worst < 0.03, "ground differs from the mesh by %f m near face %d" % [worst, cell.x])
+
+
 func test_cube_faces_wind_outward() -> void:
 	for face: Array in Planet.FACES:
 		var n: Vector3 = face[0]
