@@ -8,19 +8,21 @@ func _start() -> Node3D:
 	tree.root.add_child(game)
 	await frames(2)
 	# Wait for the ground under the player.
-	for i in 1200:
-		await tree.process_frame
-		if game.planet_view.is_settled():
-			break
+	await _settle(game)
 	await frames(30)
 	return game
 
 
-func _end(game: Node3D) -> void:
-	for i in 1200:
-		if game.planet_view.is_settled():
-			break
+## Headless frames run far faster than the chunk builds, so wait by the clock.
+func _settle(game: Node3D) -> void:
+	var start := Time.get_ticks_msec()
+	await frames(5)
+	while not game.planet_view.is_settled() and Time.get_ticks_msec() - start < 60000:
 		await tree.process_frame
+
+
+func _end(game: Node3D) -> void:
+	await _settle(game)
 	game.queue_free()
 	await frames(2)
 
@@ -40,6 +42,24 @@ func test_walk_stays_on_the_ground_and_rebases_origin() -> void:
 	await frames(10)
 	check(player.position.length() < 5.0, "origin follows the player")
 	check_near(game.sim.planet.altitude(player.upos), 0.0, 2.0, "on the ground after rebase")
+	await _end(game)
+
+
+func test_the_player_can_jump_from_the_ground_and_while_walking() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	for move: Vector2 in [Vector2.ZERO, Vector2(0, 1)]:
+		game.input_override.move = move
+		await frames(60)
+		var before: float = game.sim.planet.altitude(player.upos)
+		var highest := before
+		game.input_override.jump_pressed = true
+		await frames(1)
+		game.input_override.jump_pressed = false
+		for i in 40:
+			await frames(1)
+			highest = maxf(highest, game.sim.planet.altitude(player.upos))
+		check(highest - before > 0.6, "jumped %f m while moving %s" % [highest - before, move])
 	await _end(game)
 
 

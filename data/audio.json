@@ -1,0 +1,12 @@
+{
+  "volume_db": {"sfx": -6, "ambience": -16, "music": -17, "creature": 0},
+  "biomes": {
+    "forest":    {"bed": "wind_soft", "bed_db": -4, "calls": ["bird", "chime"], "call_gap_s": [3, 9]},
+    "steppe":    {"bed": "wind_open", "bed_db": 0,  "calls": ["cricket"],       "call_gap_s": [2, 6]},
+    "fen":       {"bed": "water",     "bed_db": -2, "calls": ["frog", "drip"],  "call_gap_s": [2, 7]},
+    "highlands": {"bed": "wind_high", "bed_db": 1,  "calls": ["cry"],           "call_gap_s": [9, 24]}
+  },
+  "night_call": "chime",
+  "orrun": {"call_gap_s": [12, 28], "hear_m": 420},
+  "skitter_hear_m": 30
+}

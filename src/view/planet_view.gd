@@ -62,7 +62,8 @@ func _exit_tree() -> void:
 
 ## True when nothing is left to build for the current view.
 func is_settled() -> bool:
-	return _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty()
+	# `_dirty` means new chunks arrived and the next, finer level is not queued yet.
+	return not _dirty and _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty()
 
 
 ## How many chunk builds are waiting or running.

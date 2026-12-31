@@ -13,6 +13,7 @@ var creature_view := CreatureView.new()
 var player := Player.new()
 var ship_view := ShipView.new()
 var hud := Hud.new()
+var soundscape := Soundscape.new()
 var origin := DVec3.new()
 var prompt := ""
 ## A tool or test can set this to drive the player instead of the keyboard.
@@ -72,6 +73,8 @@ func _ready() -> void:
 	add_child(player)
 	player.spawn(sim.start_position(), sim.ship_pos)
 	add_child(hud)
+	soundscape.setup(sim, net, player, creature_view)
+	add_child(soundscape)
 	_setup_elder()
 	_setup_loading()
 	if not args.has("new") and load_game():
@@ -134,7 +137,7 @@ func _setup_input() -> void:
 		"left": KEY_A, "right": KEY_D, "forward": KEY_W, "back": KEY_S, "jump": KEY_SPACE,
 		"down": KEY_CTRL, "sprint": KEY_SHIFT, "use": KEY_E, "drink": KEY_Q, "eat": KEY_F,
 		"fill": KEY_C, "repair": KEY_R, "camera": KEY_V, "help": KEY_H, "mouse": KEY_ESCAPE,
-		"debug_repair": KEY_F9, "save": KEY_F5,
+		"debug_repair": KEY_F9, "save": KEY_F5, "sound": KEY_M,
 		"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5, "craft_5": KEY_6, "remove": KEY_X, "return": KEY_BACKSPACE,
 		"build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
 	}
@@ -224,6 +227,7 @@ func _process(dt: float) -> void:
 	_update_buildings()
 	_update_landmarks()
 	_update_loading()
+	soundscape.update(dt, origin)
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length())
 
 
@@ -306,6 +310,8 @@ func _hotkeys() -> void:
 		hud.show_message("Saved.")
 	if _just("remove"):
 		net.request({"type": "remove"})
+	if _just("sound"):
+		hud.show_message(soundscape.cycle_mode())
 	if _just("camera"):
 		player.first_person = not player.first_person
 	if _just("help"):
@@ -462,10 +468,10 @@ func _update_sky() -> void:
 	# The neighbour world reflects a little light at night, from a low angle.
 	var moon := (up + up.cross(zenith.cross(east)).normalized() * 0.9).normalized()
 	_moon.look_at_from_position(Vector3.ZERO, -moon, zenith.cross(east).normalized())
-	_moon.light_energy = 0.45 * (1.0 - daylight) * (1.0 - space)
+	_moon.light_energy = 0.7 * (1.0 - daylight) * (1.0 - space)
 	_moon.visible = _moon.light_energy > 0.01
 	_env.ambient_light_color = Color(0.34, 0.38, 0.52).lerp(Color(0.55, 0.65, 0.80), daylight)
-	_env.ambient_light_energy = lerpf(0.9, 0.75, daylight)
+	_env.ambient_light_energy = lerpf(1.15, 0.75, daylight)
 	_env.fog_density = 0.0008 * (1.0 - space) * (1.0 - space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
 	_sky.set_shader_parameter("up_dir", up)

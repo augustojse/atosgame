@@ -18,6 +18,7 @@
 | Space (hold in the air) | Glide, if you have a glider |
 | X | Remove a camp object and get the materials back |
 | F5 | Save. The game also saves every 30 s and when you close it |
+| M | Sound and music on, music off, all off |
 | Backspace (hold 10 s) | Return to your camp if you are stuck |
 | F1 to F4 | Build: campfire, workbench, smelter, bed |
 | R | Repair the Lark |
