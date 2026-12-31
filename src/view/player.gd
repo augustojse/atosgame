@@ -29,7 +29,8 @@ var ride_local := Vector3.ZERO
 
 var camera := Camera3D.new()
 var _model := Node3D.new()
-var _limbs: Array[Node3D] = []
+var _astronaut := PlayerModel.new()
+var _swimming := false
 var _climb_from := Vector3.ZERO
 var _climb_to := Vector3.ZERO
 var _climb_t := 0.0
@@ -37,6 +38,7 @@ var _hop := 0.0
 var _hop_speed := 0.0
 var _fall_speed := 0.0
 var _walk_phase := 0.0
+var _ride_speed := 0.0
 var _ground_left := 0.0
 var _on_ground := false
 var _warps := 0
@@ -122,23 +124,8 @@ func rebase(new_origin: DVec3) -> void:
 
 func _build_model() -> void:
 	var mat := LowPoly.material(1.2)
-	var suit := Color(0.92, 0.60, 0.24)
-	var dark := Color(0.20, 0.22, 0.30)
-	var m := LowPoly.new()
-	m.tube(Vector3(0, -0.1, 0), Vector3(0, 0.45, 0), 0.24, 0.30, 7, suit)
-	m.blob(Vector3(0, 0.68, 0), Vector3(0.24, 0.25, 0.24), Color(0.90, 0.90, 0.92))
-	m.blob(Vector3(0, 0.69, -0.15), Vector3(0.17, 0.11, 0.12), Color(0.35, 0.85, 0.95, 0.5))
-	m.blob(Vector3(0, 0.22, 0.28), Vector3(0.22, 0.28, 0.14), dark)
-	m.instance(mat, _model)
-	for spec in [[-0.14, -0.1, 0.8, dark], [0.14, -0.1, 0.8, dark],
-			[-0.36, 0.38, 0.6, suit], [0.36, 0.38, 0.6, suit]]:
-		var limb := Node3D.new()
-		var lm := LowPoly.new()
-		lm.tube(Vector3.ZERO, Vector3(0, -spec[2], 0), 0.11, 0.08, 6, spec[3])
-		lm.instance(mat, limb)
-		limb.position = Vector3(spec[0], spec[1], 0)
-		_model.add_child(limb)
-		_limbs.append(limb)
+	_astronaut.position.y = -HALF_HEIGHT
+	_model.add_child(_astronaut)
 	var g := LowPoly.new()
 	var cloth := Color(0.55, 0.85, 0.80)
 	for side: float in [-1.0, 1.0]:
@@ -157,6 +144,7 @@ func step(dt: float, input: PlayerInput) -> void:
 	_look(input)
 	if mode != "walk":
 		gliding = false
+		_swimming = false
 	match mode:
 		"walk":
 			_walk(dt, input, p)
@@ -192,6 +180,7 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	up_direction = up
 	var height := upos.length() - sim.planet.radius
 	var swimming := height < -1.2 and sim.planet.height(upos.normalized()) < -1.2
+	_swimming = swimming
 	var wish := _wish(input)
 	p.sprinting = input.sprint and wish.length() > 0.1 and p.stamina > 1.0 and not swimming
 	var speed := float(rules.swim_speed) if swimming \
@@ -315,7 +304,8 @@ func _ride(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	if (creature.shake_left > 0.0 and not grabbing) or not creature.on_deck(ride_local.x, ride_local.z):
 		_fall_off()
 		return
-	_walk_phase += Vector2(wish.x, wish.z).length() * speed * dt * 2.2
+	_ride_speed = Vector2(wish.x, wish.z).length() * speed
+	_walk_phase += _ride_speed * dt * 2.2
 	var face := basis * Vector3(wish.x, 0, wish.z)
 	_place(basis.y, heading if face.length() < 0.1 else face.normalized(), dt)
 
@@ -365,14 +355,11 @@ func _pose(up: Vector3, face: Vector3, dt: float) -> void:
 		face = heading
 	var target := Basis(face.normalized().cross(up), up, -face.normalized()).orthonormalized()
 	_model.basis = _model.basis.orthonormalized().slerp(target, minf(1.0, dt * 12.0))
-	var swing := sin(_walk_phase) * (0.7 if velocity.length() > 0.5 or mode == "ride" else 0.0)
-	_limbs[0].rotation.x = swing
-	_limbs[1].rotation.x = -swing
-	_limbs[2].rotation.x = -swing * 0.7
-	_limbs[3].rotation.x = swing * 0.7
-	if mode == "climb":
-		_limbs[2].rotation.x = -2.6 + sin(_climb_t * 90.0) * 0.4
-		_limbs[3].rotation.x = -2.6 - sin(_climb_t * 90.0) * 0.4
+	var speed := (velocity - up * velocity.dot(up)).length()
+	if mode == "ride":
+		speed = _ride_speed
+	_astronaut.animate(dt, mode, speed, state().sprinting, is_grounded(), gliding,
+			_swimming, _walk_phase, _climb_t)
 
 
 func update_camera() -> void:

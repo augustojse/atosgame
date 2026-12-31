@@ -68,7 +68,7 @@ Its order does not change. Start these items after it releases `src/`.
 - [x] **A3. Art guide** in `design/art-guide.md`: palette, shape rules, light, fog, glow. Proof: `production/qa/evidence/art-*.png` and `tests/unit/art_test.gd`. Augusto has not reviewed the look.
 - [x] **A4. Light and sky:** shadows, fog, night glow, clouds, within the frame budget. Proof: `production/qa/evidence/sky-*.png`. The frame budget needs a check on the PC.
 - [x] **A5. Ground detail:** grass, rocks and plant groups that move in wind. Proof: `tests/unit/ground_test.gd` and `production/qa/evidence/ground-*.png`. The frame budget needs a check on the PC.
-- [ ] **A6. Player model and animation:** walk, run, climb, glide. Use a free asset with a licence that permits sale.
+- [x] **A6. Player model and animation:** walk, run, climb, glide. A CC0 astronaut by Quaternius with a helmet made in code. Proof: `tests/unit/model_test.gd` and `production/qa/evidence/model-*.png`. The feel needs a person.
 - [ ] **A7. Orrun feel:** foot placement, weight, sound, warnings, reactions to the player. **Person.**
 - [x] **A8. Sound and music,** first pass. Sounds are made in code (`src/view/sound/`). Proof: `tests/unit/sound_test.gd`. Not done: music for each biome, and a person has not listened yet.
 - [ ] **A9. Main menu, settings, gamepad, short teaching steps.**
