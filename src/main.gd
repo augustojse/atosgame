@@ -31,6 +31,7 @@ var _elder := Node3D.new()
 var _packs: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
+var _loading := Label.new()
 
 
 func _ready() -> void:
@@ -71,6 +72,7 @@ func _ready() -> void:
 	player.spawn(sim.start_position(), sim.ship_pos)
 	add_child(hud)
 	_setup_elder()
+	_setup_loading()
 	if not args.has("new") and load_game():
 		hud.show_message("Game loaded.")
 	else:
@@ -157,6 +159,8 @@ func _setup_sky() -> void:
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.5
 	_env.glow_hdr_threshold = 0.9
+	# Stops single very bright pixels from blooming into discs.
+	_env.glow_hdr_luminance_cap = 4.0
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
@@ -216,6 +220,7 @@ func _process(dt: float) -> void:
 	_update_sky()
 	_update_buildings()
 	_update_landmarks()
+	_update_loading()
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length())
 
 
@@ -317,6 +322,33 @@ func _hold_to_return(dt: float) -> void:
 	if _return_held >= need:
 		_return_held = 0.0
 		net.request({"type": "return_to_ship"})
+
+
+## Covers the first terrain build, so the player does not see it arrive.
+func _setup_loading() -> void:
+	if input_override != null or DisplayServer.get_name() == "headless":
+		return
+	var cover := ColorRect.new()
+	cover.color = Color(0.02, 0.03, 0.07)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_loading.add_theme_font_size_override("font_size", 28)
+	cover.add_child(_loading)
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	layer.add_child(cover)
+	add_child(layer)
+
+
+func _update_loading() -> void:
+	if not _loading.is_inside_tree():
+		return
+	_loading.text = "Landing on %s..." % sim.planet.config.name
+	if Engine.get_process_frames() > 5 and planet_view.is_settled():
+		_loading.get_parent().get_parent().queue_free()
+		_loading = Label.new()
 
 
 func _setup_elder() -> void:
@@ -428,8 +460,8 @@ func _update_sky() -> void:
 	_sun.light_color = Color(1.0, 0.55, 0.35).lerp(Color(1.0, 0.96, 0.90), smoothstep(0.0, 0.35, sun.dot(up)))
 	_sun.light_energy = maxf(1.35 * daylight, space)
 	_sun.visible = _sun.light_energy > 0.01
-	_env.ambient_light_color = Color(0.28, 0.38, 0.70).lerp(Color(0.55, 0.65, 0.80), daylight)
-	_env.ambient_light_energy = lerpf(1.3, 0.75, daylight)
+	_env.ambient_light_color = Color(0.40, 0.48, 0.80).lerp(Color(0.55, 0.65, 0.80), daylight)
+	_env.ambient_light_energy = lerpf(1.55, 0.75, daylight)
 	_env.fog_density = 0.0008 * (1.0 - space) * (1.0 - space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
 	_sky.set_shader_parameter("up_dir", up)
