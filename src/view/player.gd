@@ -409,11 +409,27 @@ func update_camera() -> void:
 	var u := origin.add_v3(pos)
 	if mode != "ride" and sim.planet.altitude(u) < 0.6:
 		pos = sim.planet.surface_point(u.normalized(), 0.6).sub(origin).to_v3()
+	if mode == "walk" and not first_person:
+		var free := before_trunk(get_world_3d().direct_space_state, target, pos)
+		# A close camera goes up a little, so that the body does not fill the screen.
+		pos = free + up * minf(0.4, pos.distance_to(free) * 0.1)
 	camera.global_position = pos
 	camera.look_at(pos + look, up)
 	# The head and the body of a rider must stay in view.
 	var body := upos.sub(origin).to_v3()
 	creature_view.clear_view(pos, [body + up * 0.6, body + up * 1.6] if mode == "ride" else [])
+
+
+## Where the camera can stand: in front of a trunk that is between it and the
+## player, not behind it.
+static func before_trunk(space: PhysicsDirectSpaceState3D, target: Vector3, pos: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(target, pos, PlanetView.TRUNK_LAYER)
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return pos
+	var line := pos - target
+	var reach := maxf(0.6, target.distance_to(hit.position) - 0.4)
+	return target + line.normalized() * minf(reach, line.length())
 
 
 ## Ship orientation for drawing: nose along the flight direction.

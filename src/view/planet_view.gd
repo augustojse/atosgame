@@ -6,6 +6,8 @@ extends Node3D
 const INTEGRATE_BUDGET_US := 4000
 const PLANT_BUDGET_MS := 3.0
 const TRUNK_RANGE_M := 320.0
+## Physics layer bit of giant trunks, so that the camera can find them.
+const TRUNK_LAYER := 2
 ## The view must move this far before the detail levels are chosen again.
 const REFRESH_M := 2.0
 const FORGET_FRAMES := 600
@@ -313,6 +315,7 @@ func _set_trunks(cell: Dictionary, wanted: bool) -> void:
 		var holder := Node3D.new()
 		for t in cell.trunk_list:
 			var body := StaticBody3D.new()
+			body.collision_layer = 1 | TRUNK_LAYER
 			var shape := CylinderShape3D.new()
 			shape.radius = t[1]
 			shape.height = 20.0
