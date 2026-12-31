@@ -220,9 +220,7 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	var standing := _on_ground or is_on_floor()
 	_ground_left = COYOTE_S if standing else maxf(0.0, _ground_left - dt)
 	if swimming:
-		vertical = up * clampf((-1.0 - height) * 3.0, -1.0, 2.5)
-		if input.jump:
-			vertical = up * 2.5
+		vertical = up * swim_climb(height, input.jump, input.down, float(rules.swim_speed))
 	elif standing:
 		# A small push into the ground. A speed that points up, even by a rounding
 		# error, stops the floor snap and throws the player into the air.
@@ -251,6 +249,18 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	_pose(up, heading if flat.length() < 0.3 else flat.normalized(), dt)
 	if input.hold and p.stamina > 5.0 and not mounted:
 		_try_climb()
+
+
+## Speed up (positive) or down in water. `height` is the height of the feet above
+## sea level. Near the surface the player floats. Deeper, they rise slowly.
+static func swim_climb(height: float, up: bool, down: bool, speed: float) -> float:
+	if down:
+		return -speed
+	if up:
+		return speed if height < -0.8 else clampf((-1.0 - height) * 3.0, -1.0, speed)
+	if height > -2.0:
+		return clampf((-1.0 - height) * 3.0, -1.0, speed)
+	return 0.5
 
 
 ## The terrain is not a physics shape. The player stands on the same triangles
@@ -446,8 +456,13 @@ func update_camera() -> void:
 		var free := before_trunk(get_world_3d().direct_space_state, target, pos)
 		# A close camera goes up a little, so that the body does not fill the screen.
 		pos = free + up * minf(0.4, pos.distance_to(free) * 0.1)
+	# The camera of a diver stays under the water with them.
+	if mode == "walk" and sim.is_diving(state()):
+		var over := origin.add_v3(pos).length() - sim.planet.radius + 0.4
+		if over > 0.0:
+			pos -= up * over
 	camera.global_position = pos
-	camera.look_at(pos + look, up)
+	camera.look_at(target if not first_person and sim.is_diving(state()) else pos + look, up)
 	# The head and the body of a rider must stay in view.
 	var body := upos.sub(origin).to_v3()
 	creature_view.clear_view(pos, [body + up * 0.6, body + up * 1.6] if mode == "ride" else [])

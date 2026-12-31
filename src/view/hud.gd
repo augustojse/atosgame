@@ -23,7 +23,8 @@ func _ready() -> void:
 	left.position = Vector2(20, -20)
 	add_child(left)
 	for spec in [["health", Color(0.90, 0.30, 0.35)], ["stamina", Color(0.95, 0.80, 0.30)],
-			["water", Color(0.30, 0.65, 0.95)], ["food", Color(0.55, 0.80, 0.35)]]:
+			["water", Color(0.30, 0.65, 0.95)], ["food", Color(0.55, 0.80, 0.35)],
+			["air", Color(0.75, 0.92, 1.0)]]:
 		var row := HBoxContainer.new()
 		var name_label := _styled(Label.new(), 15)
 		name_label.text = spec[0].capitalize()
@@ -100,6 +101,10 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 	var p: Dictionary = sim.players[id]
 	for key in _bars:
 		_bars[key].value = p[key]
+	# The air bar shows only while the air is not full.
+	_bars.air.max_value = float(sim.rules.air_s)
+	_bars.air.value = p.air
+	_bars.air.get_parent().visible = p.air < float(sim.rules.air_s)
 	_goal.text = sim.objective(id)
 	if pad:
 		# The goals name keys, and a gamepad has other buttons.

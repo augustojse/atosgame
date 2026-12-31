@@ -122,7 +122,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [],
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s),
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -896,6 +896,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 			and p.food > float(rules.regen_min_need):
 		p.health = minf(float(rules.max_health), p.health + float(rules.regen_per_s) * dt)
 
+	_tick_air(id, p, dt)
 	p.cold = not _is_warm(p)
 	_see_place(id, p)
 	_see_region(id, p)
@@ -929,6 +930,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 		_dismount(p)
 		p.warps += 1
 		p.health = float(rules.max_health)
+		p.air = float(rules.air_s)
 		p.water = float(rules.max_water) * 0.6
 		p.food = float(rules.max_food) * 0.6
 		p.pos = start_position()
@@ -943,6 +945,23 @@ func _tick_need(p: Dictionary, need: String, grace: String, drain: float, dt: fl
 		p[grace] = maxf(0.0, p[grace] - dt)
 	else:
 		p[need] = maxf(0.0, p[need] - drain * dt)
+
+
+## True when the head of the player is under the sea.
+func is_diving(p: Dictionary) -> bool:
+	return not p.in_ship and p.pos.length() - planet.radius < -float(rules.head_under_m)
+
+
+func _tick_air(id: int, p: Dictionary, dt: float) -> void:
+	if not is_diving(p):
+		p.air = minf(float(rules.air_s), p.air + float(rules.air_refill_per_s) * dt)
+		return
+	var before: float = p.air
+	p.air = maxf(0.0, p.air - dt)
+	if before > 10.0 and p.air <= 10.0:
+		event.emit(id, "Air is low. Swim up.")
+	if p.air <= 0.0:
+		p.health = maxf(0.0, p.health - float(rules.drown_damage_per_s) * dt)
 
 
 ## The next goal of the Stage 1 chain, as text for the HUD.
@@ -1026,10 +1045,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": []}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s)}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]

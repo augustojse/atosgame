@@ -5,7 +5,9 @@
     "reedwood": {"item": "reedwood", "yield": 4, "tool": "cutter", "respawn_days": 2},
     "ferrite":  {"item": "ferrite",  "yield": 3, "tool": "cutter", "respawn_days": 3},
     "glowsap":  {"item": "glowsap",  "yield": 2, "tool": "cutter", "respawn_days": 1},
-    "bulbfruit":{"item": "bulbfruit","yield": 2, "tool": "",       "respawn_days": 1}
+    "bulbfruit":{"item": "bulbfruit","yield": 2, "tool": "",       "respawn_days": 1},
+    "kelp":     {"item": "fiber",    "yield": 4, "tool": "",       "respawn_days": 1},
+    "reefbulb": {"item": "glowsap",  "yield": 3, "tool": "",       "respawn_days": 2}
   },
   "recipes": {
     "cutter":        {"name": "Cutter",        "cost": {"stone": 3, "fiber": 4},       "station": ""},

@@ -12,5 +12,6 @@
   "safe_fall_speed": 9.0, "fall_damage_per_mps": 8.0,
   "reach_m": 4.0, "station_range_m": 8.0, "ship_range_m": 14.0,
   "inventory_stack": 50,
-  "slot_count": 24
+  "slot_count": 24,
+  "air_s": 45, "air_refill_per_s": 20, "drown_damage_per_s": 8, "head_under_m": 1.8
 }

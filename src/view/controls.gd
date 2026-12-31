@@ -88,11 +88,11 @@ static func label(action: String, pad: bool) -> String:
 static func help_text(pad: bool) -> String:
 	if pad:
 		return "Left stick move, right stick look, press left stick sprint\n" \
-			+ "A jump (hold to glide), X interact\n" \
+			+ "A jump (hold to glide), B dive, X interact\n" \
 			+ "Y inventory, D-pad down build, D-pad right scan\n" \
 			+ "Start menu. Back hides this text."
 	return "WASD move, mouse look, Shift sprint\n" \
-		+ "Space jump (hold to glide), E interact\n" \
+		+ "Space jump (hold to glide), Ctrl dive, E interact\n" \
 		+ "Tab inventory, B build, T scan\n" \
 		+ "Esc menu. H hides this text."
 

@@ -12,6 +12,10 @@ const SMALL_MIX := {
 	"fen": {"grass": 30, "fiber": 18, "glowsap": 20, "stone": 5, "reedwood": 5, "bulbfruit": 6},
 	"highlands": {"grass": 18, "stone": 24, "ferrite": 18},
 }
+## Plants of the sea floor. The rest of the roll stays empty.
+const SEA_MIX := {"kelp": 40, "reefbulb": 8}
+## Sea plants grow where the water is deeper than this.
+const SEA_PLANT_DEPTH_M := 3.5
 const GIANT_MIX := {
 	"forest": {"bell": 80, "frond": 20},
 	"steppe": {"spire": 22, "frond": 4},
@@ -38,9 +42,11 @@ static func cell_items(planet: Planet, cell: Vector4i) -> Array[Dictionary]:
 		var scale := rng.randf_range(0.75, 1.25)
 		var yaw := rng.randf() * TAU
 		var h := planet.height(d)
-		if h < 0.8 or (giant and planet.in_clearing(d)):
+		var sea := not giant and h < -SEA_PLANT_DEPTH_M
+		if not sea and (h < 0.8 or (giant and planet.in_clearing(d))):
 			continue
-		var kind := _pick(planet.plant_mix(d, mixes[planet.biome(d)]), roll, giant)
+		var kind := _pick(SEA_MIX, roll, true) if sea \
+				else _pick(planet.plant_mix(d, mixes[planet.biome(d)]), roll, giant)
 		if kind == "":
 			continue
 		out.append({
