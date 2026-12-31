@@ -67,8 +67,8 @@ func _build_body(mat: Material) -> void:
 	var back := Color(0.30, 0.50, 0.40)
 	var flank := Color(0.38, 0.36, 0.54)
 	var belly := Color(0.66, 0.56, 0.62)
-	var nx := 8
-	var nz := 14
+	var nx := 9
+	var nz := 16
 	for j in nz:
 		for i in nx:
 			var x0 := lerpf(-half_w, half_w, float(i) / nx)

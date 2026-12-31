@@ -6,6 +6,53 @@ extends RefCounted
 const TRUNKS := {"bell": 3.0, "spire": 4.0, "frond": 1.6}
 
 
+## Simple copies of the giant kinds, drawn for cells that are far away.
+static func build_far() -> Dictionary:
+	return {
+		"bell": _bell_far().mesh(LowPoly.material(1.6)),
+		"spire": _spire_far().mesh(LowPoly.material(1.6)),
+		"frond": _frond_far().mesh(LowPoly.material(1.6)),
+	}
+
+
+static func _bell_far() -> LowPoly:
+	var m := LowPoly.new()
+	m.fine = false
+	var bark := Color(0.34, 0.24, 0.40)
+	m.tube(Vector3(0, -2, 0), Vector3(0, 72, 0), 3.2, 1.2, 4, bark)
+	for i in 5:
+		var a := TAU * i / 5.0
+		var hang := Vector3(cos(a) * 17.0, 43.0 + 6.0 * i, sin(a) * 17.0)
+		m.tube(hang + Vector3(0, 3, 0), hang + Vector3(0, -2, 0), 1.2, 5.5, 4, Color(0.15, 0.68, 0.66, 0.8))
+		var root := Vector3(0, hang.y - 3.0, 0)
+		m.tri(root, root + Vector3(0, 2, 0), hang + Vector3(0, 8, 0), bark, hang)
+	m.blob(Vector3(0, 75, 0), Vector3(12, 5, 12), Color(0.12, 0.55, 0.55), 6, 3)
+	return m
+
+
+static func _spire_far() -> LowPoly:
+	var m := LowPoly.new()
+	m.fine = false
+	m.tube(Vector3(0, -3, 0), Vector3(2, 26, 1), 5.5, 2.2, 4, Color(0.52, 0.40, 0.55))
+	m.tube(Vector3(2, 26, 1), Vector3(1, 48, 0), 2.2, 0.1, 4, Color(0.82, 0.58, 0.72))
+	return m
+
+
+static func _frond_far() -> LowPoly:
+	var m := LowPoly.new()
+	m.fine = false
+	var top := Vector3(2.5, 26, 0)
+	m.tube(Vector3(0, -1, 0), top, 1.8, 0.8, 4, Color(0.28, 0.20, 0.34))
+	for i in 7:
+		var a := TAU * i / 7.0
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := out.cross(Vector3.UP) * 2.4
+		var color := Color(0.50, 0.25, 0.72) if i % 2 == 0 else Color(0.66, 0.34, 0.74)
+		m.tri(top + out * 8.0 + Vector3(0, 3, 0) + side, top + out * 16.0 + Vector3(0, -5, 0),
+				top, color, top + Vector3(0, -5, 0))
+	return m
+
+
 static func build_all() -> Dictionary:
 	var still := LowPoly.material(1.6)
 	var soft := LowPoly.material(1.6, 0.004)
@@ -24,6 +71,10 @@ static func _bell() -> LowPoly:
 	var bark := Color(0.34, 0.24, 0.40)
 	m.tube(Vector3(0, -2, 0), Vector3(1.5, 35, 0.5), 3.4, 2.2, 7, bark)
 	m.tube(Vector3(1.5, 35, 0.5), Vector3(0, 72, 0), 2.2, 1.2, 7, bark)
+	# Root buttresses.
+	for i in 3:
+		var r := TAU * i / 3.0 + 0.6
+		m.tube(Vector3(cos(r) * 6.5, -2, sin(r) * 6.5), Vector3(cos(r) * 1.8, 11, sin(r) * 1.8), 0.5, 1.4, 4, bark)
 	for i in 5:
 		var a := TAU * i / 5.0
 		var y := 46.0 + 6.0 * i
@@ -62,6 +113,12 @@ static func _frond() -> LowPoly:
 		m.tri(top, mid + side, mid - side, color, top + Vector3(0, -5, 0))
 		m.tri(mid + side, tip, mid - side, color, mid + Vector3(0, -5, 0))
 		m.blob(tip, Vector3(0.7, 0.9, 0.7), Color(1.0, 0.65, 0.95, 0.3), 5, 3)
+		# A short inner leaf between two long ones.
+		var turn := a + PI / 7.0
+		var inner := top + Vector3(cos(turn) * 7.0, 4.5, sin(turn) * 7.0)
+		var half := Vector3(-sin(turn), 0, cos(turn)) * 1.3
+		m.tri(top, inner, (top + inner) * 0.5 + half, color, top + Vector3(0, -5, 0))
+		m.tri(top, (top + inner) * 0.5 - half, inner, color, top + Vector3(0, -5, 0))
 	return m
 
 
@@ -101,7 +158,7 @@ static func _blades(m: LowPoly, count: int, height: float, width: float, color: 
 
 static func _grass() -> LowPoly:
 	var m := LowPoly.new()
-	_blades(m, 7, 0.55, 0.05, Color(0.34, 0.66, 0.42))
+	_blades(m, 9, 0.55, 0.05, Color(0.34, 0.66, 0.42))
 	return m
 
 
@@ -109,8 +166,8 @@ static func _fiber() -> LowPoly:
 	var m := LowPoly.new()
 	_blades(m, 9, 1.7, 0.07, Color(0.86, 0.80, 0.40))
 	# Seed heads that glow amber (design/art-guide.md, "Glow").
-	for i in 3:
-		var a := TAU * i / 3.0
+	for i in 4:
+		var a := TAU * i / 4.0
 		m.blob(Vector3(cos(a) * 0.22, 1.35 + 0.12 * i, sin(a) * 0.22), Vector3(0.035, 0.09, 0.035),
 				Color(1.0, 0.78, 0.40, 0.55), 4, 3)
 	return m
