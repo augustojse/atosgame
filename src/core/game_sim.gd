@@ -26,6 +26,8 @@ var building: Building
 var skills: Skills
 var hoppers: HopperSim
 var wildlife: Wildlife
+## What a companion can search for.
+const SEEK_KINDS := ["ferrite", "bulbfruit"]
 var study: Study
 var regions: Regions
 var story: Story
@@ -126,7 +128,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s),
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite",
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -409,6 +411,19 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _mount(id, p)
 		"dismount":
 			return _dismount(p)
+		"adopt":
+			return _adopt(id, p)
+		"seek":
+			if int(p.companion) < 0 or not String(action.get("kind", "")) in SEEK_KINDS:
+				return false
+			p.seek = String(action.kind)
+			return true
+		"release":
+			if int(p.companion) < 0:
+				return false
+			p.companion = -1
+			event.emit(id, "Your companion went home.")
+			return true
 		"read":
 			return _read(id, p, int(action.get("beacon", -1)))
 		"return_to_ship":
@@ -703,6 +718,25 @@ func can_comb(id: int) -> bool:
 	var p: Dictionary = players[id]
 	return Study.friend(p, "hopper") and float(combed.get(id, 0.0)) <= clock \
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
+
+
+## A young animal of a friendly kind can come with a player.
+func can_adopt(id: int) -> bool:
+	var p: Dictionary = players[id]
+	var here := wildlife.kind
+	return here >= 0 and int(p.companion) != here and not p.in_ship and not p.riding \
+			and Study.friend(p, "wild%d" % here) \
+			and distance_to_species("wild%d" % here, p.pos) <= float(study.data.help_m)
+
+
+func _adopt(id: int, p: Dictionary) -> bool:
+	if not can_adopt(id):
+		return false
+	p.companion = wildlife.kind
+	event.emit(id, "A young %s comes with you. It searches for ore." \
+			% wildlife.species[wildlife.kind].name)
+	p.seek = "ferrite"
+	return true
 
 
 func _read(id: int, p: Dictionary, beacon: int) -> bool:
@@ -1074,10 +1108,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s)}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite"}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]

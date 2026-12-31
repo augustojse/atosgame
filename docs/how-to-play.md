@@ -108,6 +108,16 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 - Look at an animal and press T to scan it. Stay near it to learn it. Then give it food with E.
 - The menu page "Creatures" shows how many kinds you scanned.
 
+## Companion
+
+1. Scan a wild animal and stay near it until you know it.
+2. Give it food with E. It is now a friend.
+3. Stand next to one of its herd and press E. A young one comes with you.
+
+- The companion searches for ferrite or for bulbfruit within 120 m. A gold light shows the place.
+- Press Tab to change what it searches for, or to send it home.
+- You have one companion at a time.
+
 ## Water
 
 1. Swim into deep water.

@@ -4,6 +4,11 @@ extends Node3D
 ## region: plan, size and colors.
 
 var sim: GameSim
+## Universe position of what the local companion found, or null. A light shows it.
+var found: Variant = null
+## player id -> [node, universe position, kind]
+var _pets := {}
+var _mark: MeshInstance3D
 var _kind := -1
 var _nodes: Array[Node3D] = []
 var _face: Array[Vector3] = []
@@ -13,6 +18,8 @@ var _time := 0.0
 
 func update(dt: float, origin: DVec3) -> void:
 	_time += dt
+	_update_pets(dt, origin)
+	_update_mark(origin)
 	var wild := sim.wildlife
 	if wild.kind != _kind:
 		_kind = wild.kind
@@ -57,6 +64,59 @@ func update(dt: float, origin: DVec3) -> void:
 			var leg: Node3D = legs.get_child(l)
 			leg.rotation.x = sin(_time * 8.0 + i + (PI if l % 2 == (l / 2) % 2 else 0.0)) * 0.45 \
 					if moving and plan != "floater" else 0.0
+
+
+## Each companion walks a little behind and beside its player.
+func _update_pets(dt: float, origin: DVec3) -> void:
+	for id in _pets.keys():
+		if not sim.players.has(id) or int(sim.players[id].companion) != _pets[id][2] \
+				or sim.players[id].in_ship:
+			_pets[id][0].free()
+			_pets.erase(id)
+	for id in sim.players:
+		var p: Dictionary = sim.players[id]
+		var kind := int(p.companion)
+		if kind < 0 or p.in_ship:
+			continue
+		var up: Vector3 = p.pos.normalized().to_v3()
+		var face: Vector3 = p.face - up * p.face.dot(up)
+		if face.length() < 0.1:
+			face = p.pos.tangent().to_v3()
+		face = face.normalized()
+		var want: DVec3 = p.pos.add(DVec3.from_v3(face.cross(up) * 1.6 - face * 0.8))
+		if not _pets.has(id):
+			var young: Dictionary = sim.wildlife.species[kind].duplicate()
+			young.size = 0.35
+			var made := make(young)
+			add_child(made)
+			_pets[id] = [made, want.copy(), kind]
+		var at: DVec3 = _pets[id][1]
+		at = at.add(want.sub(at).scaled(1.0 - exp(-4.0 * dt)))
+		# On the ground under it, or at the height of a player who swims or climbs.
+		var height := maxf(sim.planet.height(at.normalized()), at.length() - sim.planet.radius - 1.0)
+		at = at.normalized().scaled(sim.planet.radius + height)
+		_pets[id][1] = at
+		var lift := 1.0 + sin(_time * 1.5) * 0.15 if sim.wildlife.species[kind].plan == "floater" else 0.0
+		var node: Node3D = _pets[id][0]
+		var out: Vector3 = at.normalized().to_v3()
+		var forward := (face - out * face.dot(out)).normalized()
+		node.transform = Transform3D(Basis(forward.cross(out), out, -forward).orthonormalized(),
+				at.sub(origin).to_v3() + out * lift)
+
+
+func _update_mark(origin: DVec3) -> void:
+	if _mark == null:
+		var shape := LowPoly.new()
+		shape.blob(Vector3.ZERO, Vector3(0.25, 0.4, 0.25), Color(1.0, 0.9, 0.3, 0.2), 4, 2)
+		_mark = shape.instance(LowPoly.material(3.0), self)
+	_mark.visible = found != null
+	if found == null:
+		return
+	var at: DVec3 = found
+	var up := at.normalized().to_v3()
+	var side := at.tangent().to_v3()
+	_mark.transform = Transform3D(Basis(up.cross(side), up, -side).orthonormalized().rotated(up, _time),
+			at.sub(origin).to_v3() + up * (3.0 + sin(_time * 2.0) * 0.2))
 
 
 func _clear() -> void:

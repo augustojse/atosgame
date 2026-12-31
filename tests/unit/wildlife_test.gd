@@ -53,3 +53,33 @@ func test_every_body_plan_makes_a_small_model() -> void:
 				triangles += verts.size() / 3
 		check(triangles > 100 and triangles < 2500, "%s: %d triangles" % [s.plan, triangles])
 		node.free()
+
+
+func test_a_young_one_of_a_friendly_kind_searches_for_ore() -> void:
+	var sim := GameSim.create()
+	var p: Dictionary = sim.add_player(1)
+	for i in 40:
+		sim.tick(0.5)
+		if not sim.wildlife.herd.is_empty():
+			break
+	check(not sim.wildlife.herd.is_empty(), "a herd came")
+	if sim.wildlife.herd.is_empty():
+		return
+	p.pos = sim.wildlife.herd[0].pos.copy()
+	check(not sim.submit(1, {"type": "adopt"}), "not before it is a friend")
+	Study.entry(p, "wild%d" % sim.wildlife.kind).friend = true
+	check(sim.submit(1, {"type": "adopt"}), "it comes")
+	check_eq(int(p.companion), sim.wildlife.kind, "with the player")
+	check(not sim.submit(1, {"type": "seek", "kind": "gold"}), "only known kinds")
+	check(sim.submit(1, {"type": "seek", "kind": "bulbfruit"}), "food")
+	var finder := Finder.new(sim.planet)
+	var at: Variant = null
+	for i in 20:
+		at = finder.nearest(p.pos, "bulbfruit", sim.is_harvested)
+	check(at != null and p.pos.distance_to(at) <= Finder.RANGE_M, "found near")
+	var loaded := GameSim.create()
+	loaded.add_player(1)
+	loaded.load_state(sim.save_state())
+	check_eq(int(loaded.players[1].companion), int(p.companion), "saved")
+	check(sim.submit(1, {"type": "release"}), "sent home")
+	check_eq(int(p.companion), -1, "gone")
