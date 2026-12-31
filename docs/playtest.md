@@ -66,6 +66,11 @@ Walk or fly to two or three regions. Claude picked the colors and shapes. Each o
 Make friends with the ridgehoppers and ride one. Speed and jump height are in `data/fauna.json`.
 - Is it too fast or too slow? Do you want to steer it in a different way?
 
+## Water (when you have time)
+
+Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.
+- Is 45 seconds of air too short or too long? Is diving easy to control?
+
 ## The story (when you have time)
 
 Read one or two survey beacons. Claude wrote the words in `data/story.json`.

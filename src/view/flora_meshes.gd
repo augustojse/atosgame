@@ -62,6 +62,7 @@ static func build_all() -> Dictionary:
 		"grass": _grass().mesh(grass), "fiber": _fiber().mesh(grass), "stone": _stone().mesh(still),
 		"reedwood": _reedwood().mesh(still), "ferrite": _ferrite().mesh(still),
 		"glowsap": _glowsap().mesh(soft), "bulbfruit": _bulbfruit().mesh(still),
+		"kelp": _kelp().mesh(grass), "reefbulb": _reefbulb().mesh(soft),
 	}
 
 
@@ -218,4 +219,24 @@ static func _bulbfruit() -> LowPoly:
 		var a := TAU * i / 3.0 + 0.5
 		m.blob(Vector3(cos(a) * 0.3, 0.28, sin(a) * 0.3), Vector3(0.2, 0.24, 0.2),
 				Color(1.0, 0.45, 0.55, 0.65), 6, 4)
+	return m
+
+
+## Sea floor: long leaves that move with the water.
+static func _kelp() -> LowPoly:
+	var m := LowPoly.new()
+	_blades(m, 7, 2.6, 0.16, Color(0.14, 0.46, 0.28))
+	_blades(m, 5, 1.5, 0.22, Color(0.30, 0.55, 0.22))
+	return m
+
+
+## Sea floor: a cluster of bulbs that give light.
+static func _reefbulb() -> LowPoly:
+	var m := LowPoly.new()
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.4
+		var foot := Vector3(cos(a) * 0.35, 0, sin(a) * 0.35)
+		var top := foot * 1.3 + Vector3(0, 0.45 + 0.18 * i, 0)
+		m.tube(foot * 0.5, top, 0.09, 0.05, 4, Color(0.55, 0.32, 0.55))
+		m.blob(top, Vector3(0.2, 0.18, 0.2), Color(1.0, 0.60, 0.30, 0.55), 5, 3)
 	return m

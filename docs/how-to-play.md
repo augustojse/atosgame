@@ -22,7 +22,8 @@ To skip the start menu, add `-- --no-menu` to the run command.
 |---|---|
 | W A S D, mouse | Move and look |
 | Shift | Sprint |
-| Space | Jump. Hold in the air to glide, if you have a glider |
+| Space | Jump. Hold in the air to glide, if you have a glider. In water, swim up |
+| Ctrl | In water, dive |
 | E | Interact: gather, repair, drink, board, leave. Hold to climb the Orrun or to hold on |
 | Tab (or I) | Inventory: see items, eat, drink, make things |
 | B | Build menu |
@@ -38,7 +39,8 @@ Other keys: V changes the camera, H hides the key text, M changes sound and musi
 |---|---|
 | Left stick, right stick | Move, look |
 | Press left stick | Sprint |
-| A | Jump or glide |
+| A | Jump or glide. In water, swim up |
+| B | In water, dive |
 | X | Interact |
 | Y | Inventory |
 | D-pad down | Build menu |
@@ -98,6 +100,21 @@ The build menu (B) has two camp items for trips.
 4. Press E to get off. The herd then grazes at that place.
 
 A ride takes no stamina. The animal does not swim, so deep water puts you on foot.
+
+## Water
+
+1. Swim into deep water.
+2. Hold Ctrl (gamepad: B) to dive.
+3. Press E next to a plant on the sea floor to gather it.
+4. Press Space to swim up.
+
+- You have 45 seconds of air. The "Air" bar shows the air that is left.
+
+Warning: If the air bar is empty, you lose health until your head is above water.
+
+- Kelp gives fiber. A reefbulb gives glowsap. You do not need the cutter for these plants.
+- Schools of small fish swim in deep water. They are only scenery.
+- The nearest deep water is about 200 m from the camp.
 
 ## Regions and landmarks
 

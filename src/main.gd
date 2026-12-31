@@ -19,6 +19,7 @@ var sim: GameSim
 var net := NetSession.new()
 var planet_view := PlanetView.new()
 var creature_view := CreatureView.new()
+var fish_view := FishView.new()
 var hopper_view := HopperView.new()
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -112,6 +113,8 @@ func _ready() -> void:
 	add_child(ground_detail)
 	creature_view.setup(sim)
 	add_child(creature_view)
+	fish_view.setup(sim.planet)
+	add_child(fish_view)
 	hopper_view.sim = sim
 	add_child(hopper_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -634,6 +637,7 @@ func _physics_process(dt: float) -> void:
 	if player.position.length() > REBASE_DISTANCE:
 		_rebase(player.upos.copy())
 	creature_view.update(dt, origin, player.upos)
+	fish_view.update(origin, player.upos, sim.clock)
 	hopper_view.update(dt, origin)
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
@@ -773,7 +777,7 @@ func _context(input: PlayerInput) -> void:
 		elif near_ship:
 			prompt = "%s: repair the Lark" % use
 			action = {"type": "repair"}
-		elif sim.planet.near_water(player.upos.normalized(), reach):
+		elif not sim.is_diving(p) and sim.planet.near_water(player.upos.normalized(), reach):
 			prompt = "%s: drink" % use if sim.count(net.local_id(), "flask") == 0 \
 					else "%s: drink and fill the flask" % use
 			action = {"type": "water"}
@@ -1080,11 +1084,19 @@ func _update_sky() -> void:
 	_env.ambient_light_energy = lerpf(1.15, 0.75, daylight)
 	_env.fog_density = fog_density(sim.planet.altitude(player.upos), space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
+	var under := origin.add_v3(player.camera.global_position).length() < sim.planet.radius
+	_env.fog_sky_affect = 1.0 if under else 0.0
+	if under:
+		_env.fog_density = UNDERWATER_FOG
+		_env.fog_light_color = Color(0.01, 0.05, 0.08).lerp(Color(0.05, 0.30, 0.38), daylight)
 	world_light.update(daylight, planet_view, player.upos, origin, sim.clock)
 	_sky.set_shader_parameter("up_dir", up)
 	_sky.set_shader_parameter("sun_dir", sun)
 	_sky.set_shader_parameter("drift", sim.clock)
 	_sky.set_shader_parameter("space", smoothstep(0.25, 1.0, space))
+
+
+const UNDERWATER_FOG := 0.07
 
 
 ## `space` is 0 on the ground and 1 above the atmosphere.
