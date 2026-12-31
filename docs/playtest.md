@@ -96,6 +96,11 @@ Do one task in Greenhold. The words are in `data/village.json`.
 Beat the guard and open the crates. The numbers are in `data/wreck.json`.
 - Is the fight fun? Is it too easy or too hard?
 
+## Fishing (when you have time)
+
+Catch 2 fish and cook a stew. The times are in `data/survival.json`.
+- Is the wait too long? Is the bite window fair?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.

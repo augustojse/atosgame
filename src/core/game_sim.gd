@@ -33,6 +33,11 @@ var wreck: Wreck
 var world := Travel.HOME
 ## What a companion can search for.
 const SEEK_KINDS := ["ferrite", "bulbfruit"]
+## [item, restore rule, words], the best first. A raw fish is not eaten.
+const FOODS := [["fish_stew", "stew_restore", "fish stew"],
+	["cooked_fish", "cooked_fish_restore", "a cooked fish"],
+	["roast_bulbfruit", "roast_restore", "a roast bulbfruit"],
+	["bulbfruit", "fruit_restore", "a bulbfruit"]]
 var study: Study
 var regions: Regions
 var story: Story
@@ -153,7 +158,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [],
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -438,6 +443,8 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _dismount(p)
 		"adopt":
 			return _adopt(id, p)
+		"fish":
+			return _fish(id, p)
 		"strike":
 			return _strike(id, p)
 		"loot":
@@ -529,7 +536,7 @@ func _craft(id: int, p: Dictionary, recipe: String) -> bool:
 	if not items.recipes.has(recipe):
 		return false
 	var r: Dictionary = items.recipes[recipe]
-	if recipe in ["cutter", "flask", "glider"] and count(id, recipe) > 0:
+	if recipe in ["cutter", "flask", "glider", "rod"] and count(id, recipe) > 0:
 		return false
 	if not has_station(r.station, p.pos):
 		event.emit(id, "You need a %s nearby." % r.station)
@@ -621,13 +628,16 @@ func _drink(id: int, p: Dictionary) -> bool:
 func _eat(id: int, p: Dictionary) -> bool:
 	if p.food >= float(rules.max_food):
 		return false
-	for food in [["roast_bulbfruit", "roast_restore"], ["bulbfruit", "fruit_restore"]]:
+	for food in FOODS:
 		if int(p.inventory.get(food[0], 0)) > 0:
 			_pay(p, {food[0]: 1})
 			p.food = minf(float(rules.max_food), p.food + skills.value(p, "food", float(rules[food[1]])))
-			p.water = minf(float(rules.max_water), p.water + skills.value(p, "food_water", 0.0))
+			var wet := skills.value(p, "food_water", 0.0)
+			if food[0] == "fish_stew":
+				wet += float(rules.stew_water)
+			p.water = minf(float(rules.max_water), p.water + wet)
 			p.food_grace = float(rules.food_grace_s)
-			event.emit(id, "You ate a bulbfruit.")
+			event.emit(id, "You ate %s." % food[2])
 			return true
 	return false
 
@@ -757,6 +767,47 @@ func can_comb(id: int) -> bool:
 	var p: Dictionary = players[id]
 	return Study.friend(p, "hopper") and float(combed.get(id, 0.0)) <= clock \
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
+
+
+## True when the player can put a line in the water.
+func can_fish(id: int) -> bool:
+	var p: Dictionary = players[id]
+	return count(id, "rod") > 0 and not p.in_ship and not p.riding and not p.mounted \
+			and not is_diving(p) and planet.near_water(p.pos.normalized(), float(rules.reach_m))
+
+
+## Cast the line, or pull it in. A pull just after the bite catches a fish.
+func _fish(id: int, p: Dictionary) -> bool:
+	if not can_fish(id):
+		return false
+	if p.bite_at == 0.0:
+		var wait := float(hash([planet.seed_value, id, int(clock * 10.0)]) % 1000) / 1000.0
+		p.bite_at = clock + lerpf(float(rules.bite_min_s), float(rules.bite_max_s), wait)
+		event.emit(id, "You cast the line. Wait for a bite.")
+		return true
+	var late: float = clock - p.bite_at
+	p.bite_at = 0.0
+	if late < 0.0:
+		event.emit(id, "Too early. The fish swims away.")
+	elif not _give(p, "fish", 1):
+		event.emit(id, "You cannot carry more fish.")
+	else:
+		event.emit(id, "You caught a fish.")
+		_learn_by(id, p, "harvest", "harvest", "harvest:fish")
+	return true
+
+
+func _tick_line(id: int, p: Dictionary, dt: float) -> void:
+	if p.bite_at == 0.0:
+		return
+	if not can_fish(id):
+		p.bite_at = 0.0
+		return
+	if clock - dt < p.bite_at and clock >= p.bite_at:
+		event.emit(id, "A bite! Pull now.")
+	elif clock > p.bite_at + float(rules.bite_window_s):
+		p.bite_at = 0.0
+		event.emit(id, "The fish got away.")
 
 
 func _strike(id: int, p: Dictionary) -> bool:
@@ -1084,6 +1135,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 		p.health = minf(float(rules.max_health), p.health + float(rules.regen_per_s) * dt)
 
 	_tick_air(id, p, dt)
+	_tick_line(id, p, dt)
 	p.cold = not _is_warm(p)
 	_see_place(id, p)
 	_see_region(id, p)
@@ -1238,10 +1290,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted", "bite_at"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": []}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]

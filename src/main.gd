@@ -368,8 +368,8 @@ func _inventory_rows() -> Array:
 		rows.append({"text": "   %s  %d" % [item.replace("_", " ").capitalize(), p.inventory[item]]})
 	if p.inventory.is_empty():
 		rows.append({"text": "   Nothing yet."})
-	if sim.count(id, "bulbfruit") + sim.count(id, "roast_bulbfruit") > 0:
-		rows.append({"text": "Eat a bulbfruit", "command": "eat", "argument": "",
+	if GameSim.FOODS.any(func(food: Array) -> bool: return sim.count(id, food[0]) > 0):
+		rows.append({"text": "Eat", "command": "eat", "argument": "",
 				"open": p.food < float(sim.rules.max_food)})
 	if p.flask > 0:
 		rows.append({"text": "Drink from the flask (%d left)" % p.flask, "command": "drink",
@@ -378,7 +378,7 @@ func _inventory_rows() -> Array:
 	for recipe: String in sim.items.recipes:
 		var info: Dictionary = sim.items.recipes[recipe]
 		var why := ""
-		if recipe in ["cutter", "flask", "glider"] and sim.count(id, recipe) > 0:
+		if recipe in ["cutter", "flask", "glider", "rod"] and sim.count(id, recipe) > 0:
 			why = "you have one"
 		elif not sim.has_station(info.station, p.pos):
 			why = "stand near a %s" % info.station
@@ -441,7 +441,9 @@ func _task_rows() -> Array:
 			var beacon: Dictionary = sim.story.data.beacons[i]
 			rows.append("")
 			rows.append(beacon.title)
-			rows.append(beacon.text)
+			# Only the newest log in full, so that the page stays short.
+			if i == p.logs.size() - 1:
+				rows.append(beacon.text)
 	rows.append("")
 	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
 	var friends := 0
@@ -921,6 +923,10 @@ func _context(input: PlayerInput) -> void:
 		elif near_ship:
 			prompt = "%s: repair the Lark" % use
 			action = {"type": "repair"}
+		elif sim.can_fish(net.local_id()) and (p.bite_at > 0.0 or p.water > float(sim.rules.max_water) * 0.7):
+			# A thirsty player drinks first.
+			prompt = "%s: pull the line" % use if p.bite_at > 0.0 else "%s: fish" % use
+			action = {"type": "fish"}
 		elif not sim.is_diving(p) and sim.planet.near_water(player.upos.normalized(), reach):
 			prompt = "%s: drink" % use if sim.count(net.local_id(), "flask") == 0 \
 					else "%s: drink and fill the flask" % use

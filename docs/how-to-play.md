@@ -158,6 +158,16 @@ Warning: The guard hits you. Run more than 35 m from the wreck to escape.
 - The 3 crates hold ferrite plates, fuel cells, food and glowsap. Each player opens each crate one time.
 - The guard starts again after one game day.
 
+## Fishing and cooking
+
+1. Make a fishing rod in the inventory (3 reedwood, 4 fiber).
+2. Stand at the water and press E.
+3. Wait for "A bite!", then press E again within 2 seconds.
+4. Cook at a campfire: cooked fish (1 fish) or fish stew (2 fish, 2 bulbfruit).
+
+- A raw fish is not food. The "Eat" button in the inventory uses the best food first.
+- If you are thirsty, E drinks first.
+
 ## Water
 
 1. Swim into deep water.

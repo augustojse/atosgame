@@ -26,6 +26,8 @@ var creature_rows := Callable()
 
 var page := ""
 var _box: VBoxContainer
+## A page that is taller than the screen scrolls.
+var _scroll := ScrollContainer.new()
 var _root := ColorRect.new()
 
 
@@ -34,9 +36,14 @@ func _ready() -> void:
 	_root.color = Color(0.02, 0.03, 0.07, 0.72)
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
+	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_root.add_child(_scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(center)
 	_box = VBoxContainer.new()
 	_box.custom_minimum_size.x = 340
 	_box.add_theme_constant_override("separation", 8)
@@ -223,6 +230,8 @@ func _show(name: String) -> void:
 			_switch("Full screen", "fullscreen")
 			_button("Back", back)
 	_focus_first()
+	# Start at the top, also when the first button is at the bottom.
+	_scroll.set_deferred("scroll_vertical", 0)
 
 
 ## Draw the skills again after a change.

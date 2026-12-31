@@ -15,6 +15,9 @@
     "ferrite_plate": {"name": "Ferrite plate", "cost": {"ferrite": 3, "reedwood": 1},  "station": "smelter"},
     "fuel_cell":     {"name": "Fuel cell",     "cost": {"glowsap": 4, "fiber": 1},     "station": "workbench"},
     "glider":        {"name": "Glider",        "cost": {"fiber": 12, "reedwood": 8, "glowsap": 4}, "station": "workbench"},
+    "rod":           {"name": "Fishing rod",   "cost": {"reedwood": 3, "fiber": 4},    "station": ""},
+    "cooked_fish":   {"name": "Cooked fish",   "cost": {"fish": 1},                    "station": "campfire"},
+    "fish_stew":     {"name": "Fish stew",     "cost": {"fish": 2, "bulbfruit": 2},    "station": "campfire"},
     "roast_bulbfruit": {"name": "Roast bulbfruit", "cost": {"bulbfruit": 1},           "station": "campfire"}
   },
   "buildings": {

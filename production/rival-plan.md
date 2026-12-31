@@ -107,7 +107,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [ ] **U8. Travel between worlds and ship upgrades** (NEXT, Living Ship). Was C6. Part 1 done: solo travel between Teyra and Vesh. Open: ship upgrades, co-op travel.
 - [x] **U9. Village** (Frontiers): one small settlement with people who give tasks. Done 2026-12-31: `tests/unit/village_test.gd`, `production/qa/evidence/village.png`. The people stand still. Person check: the words and the gifts.
 - [x] **U10. Danger** (Desolation, Sentinel): a derelict ship to search, and one guard enemy with a simple fight. Done 2026-12-31: `tests/unit/wreck_test.gd`, `production/qa/evidence/wreck-guard.png`. No weapons and no fight animation. Person check: the fight.
-- [ ] **U11. Fishing and cooking** (Aquarius).
+- [x] **U11. Fishing and cooking** (Aquarius). Done 2026-12-31: `tests/unit/fishing_test.gd`, `production/qa/evidence/fishing-bite.png`. No rod model or line in the world. Person check: the wait and the bite window.
 - [ ] **U12. Fossils and relics** (Relics): dig them up. Needs G3.
 - [ ] **U13. The galaxy** (Atlas Rises, Worlds Part II): star map and systems from seeds. Was D1.
 - [ ] **U14. Warp travel** with no loading screen (Forsaken). Was D2.
