@@ -18,7 +18,7 @@ func _init(on: Planet, d: Dictionary, camp: DVec3) -> void:
 		return
 	var up := camp.normalized()
 	var out := up.tangent().to_v3().rotated(up.to_v3(), float(d.turn))
-	centre = _flat(camp.add(DVec3.from_v3(out * float(d.dist_m))).normalized())
+	centre = flat_spot(planet, camp.add(DVec3.from_v3(out * float(d.dist_m))).normalized())
 	var side := centre.normalized().tangent().to_v3()
 	for i in d.people.size():
 		var at := side.rotated(centre.normalized().to_v3(), TAU * i / d.people.size()) * 5.0
@@ -30,7 +30,7 @@ func _init(on: Planet, d: Dictionary, camp: DVec3) -> void:
 
 
 ## The dry and level point nearest to `want`.
-func _flat(want: DVec3) -> DVec3:
+static func flat_spot(planet: Planet, want: DVec3) -> DVec3:
 	var side := want.tangent().to_v3()
 	for ring in range(0, 30):
 		for step in (1 if ring == 0 else 16):

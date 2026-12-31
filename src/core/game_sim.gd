@@ -28,6 +28,7 @@ var hoppers: HopperSim
 var wildlife: Wildlife
 var weather: Weather
 var village: Village
+var wreck: Wreck
 ## The id of this world in data/worlds.json.
 var world := Travel.HOME
 ## What a companion can search for.
@@ -80,6 +81,10 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	if world != Travel.HOME:
 		village_data.people = []
 	village = Village.new(planet, village_data, start_position())
+	var wreck_data := GameData.load_json("wreck").duplicate(true)
+	if world != Travel.HOME:
+		wreck_data.crates = []
+	wreck = Wreck.new(planet, wreck_data, start_position())
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	creature = CreatureSim.new(planet, creature_cfg, near)
 	for i in int(creature_cfg.pods):
@@ -148,7 +153,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {},
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [],
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -433,6 +438,10 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _dismount(p)
 		"adopt":
 			return _adopt(id, p)
+		"strike":
+			return _strike(id, p)
+		"loot":
+			return _loot(id, p, int(action.get("crate", -1)))
 		"talk":
 			return _talk(id, p, int(action.get("person", -1)))
 		"seek":
@@ -750,6 +759,54 @@ func can_comb(id: int) -> bool:
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
 
 
+func _strike(id: int, p: Dictionary) -> bool:
+	if p.in_ship or p.riding or not wreck.in_strike(p.pos, clock):
+		return false
+	if count(id, "cutter") == 0:
+		event.emit(id, "You need a cutter to strike.")
+		return false
+	if wreck.strike(clock, float(planet.config.day_length_s)):
+		event.emit(id, "The guard shuts down. The cargo is open.")
+	else:
+		event.emit(id, "You hit the guard. %d more." % wreck.guard_health)
+	return true
+
+
+## Has this player emptied a crate?
+func has_looted(p: Dictionary, crate: int) -> bool:
+	return p.looted.has(crate) or p.looted.has(float(crate))
+
+
+func _loot(id: int, p: Dictionary, crate: int) -> bool:
+	if crate < 0 or crate >= wreck.crates.size() or has_looted(p, crate) \
+			or p.pos.distance_to(wreck.crates[crate]) > float(wreck.data.open_m):
+		return false
+	if wreck.awake(clock):
+		event.emit(id, "The crate is locked. The guard holds the lock.")
+		return false
+	var cargo: Dictionary = wreck.data.crates[crate]
+	for item: String in cargo:
+		if count(id, item) + int(cargo[item]) > stack(p):
+			event.emit(id, "Your pack is too full for this cargo.")
+			return false
+	for item: String in cargo:
+		_give(p, item, int(cargo[item]))
+	p.looted.append(crate)
+	event.emit(id, "You found %s." % Village.list(cargo))
+	return true
+
+
+func _tick_wreck(dt: float) -> void:
+	var people: Array = []
+	for id in players:
+		if not players[id].in_ship and not players[id].riding:
+			people.append({"id": id, "pos": players[id].pos})
+	var hit := wreck.tick(dt, clock, people)
+	if hit != 0:
+		players[hit].health = maxf(0.0, players[hit].health - float(wreck.data.guard.damage))
+		event.emit(hit, "The guard hit you.")
+
+
 ## Give a person what they ask for, or hear what it is.
 func _talk(id: int, p: Dictionary, person: int) -> bool:
 	if person < 0 or person >= village.places.size() \
@@ -952,6 +1009,7 @@ func tick(dt: float) -> void:
 	creature.tick(dt, is_night_at(creature.pos), sprinting, _jumps)
 	_jumps = 0
 	_tick_fauna(dt)
+	_tick_wreck(dt)
 	for id in players:
 		_tick_player(id, players[id], dt)
 
@@ -1139,7 +1197,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	var dropped: Array = []
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
-	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
@@ -1151,7 +1209,7 @@ func motion_snapshot() -> Dictionary:
 		var p: Dictionary = players[id]
 		where[id] = [p.pos.to_array(), p.face, p.gliding, p.climbing, p.riding]
 	return {"clock": clock, "burr": burr_progress, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
-			"hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(),
+			"hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(),
 		"players": where}
 
 
@@ -1170,6 +1228,7 @@ func apply_motion(s: Dictionary, own_id: int) -> void:
 	skitters.apply_snapshot(s.skitters)
 	hoppers.apply_snapshot(s.hoppers)
 	wildlife.apply_herd(s.wildlife)
+	wreck.apply(s.wreck)
 
 
 ## Apply the host's state on a client. The client keeps its own motion.
@@ -1179,10 +1238,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": []}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]
@@ -1208,6 +1267,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	skitters.apply_snapshot(s.skitters)
 	hoppers.apply_snapshot(s.get("hoppers", []))
 	wildlife.apply_herd(s.get("wildlife", []))
+	wreck.apply(s.get("wreck", []))
 	combed = {}
 	var saved: Dictionary = s.get("combed", {})
 	for key in saved:

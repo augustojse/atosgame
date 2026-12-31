@@ -146,6 +146,18 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 - Mara gives cooked food. Tovi gives ferrite plates. Ilo gives fuel cells. The plates and cells repair the Lark.
 - Each person has 2 tasks. The village lamp keeps you warm.
 
+## The wrecked cargo ship
+
+1. Make a cutter first.
+2. Walk to the red light, about 900 m from the camp. The "Tasks" page shows the direction.
+3. Press E next to the guard machine to strike it. It takes 3 strikes.
+4. Press E next to a crate to open it.
+
+Warning: The guard hits you. Run more than 35 m from the wreck to escape.
+
+- The 3 crates hold ferrite plates, fuel cells, food and glowsap. Each player opens each crate one time.
+- The guard starts again after one game day.
+
 ## Water
 
 1. Swim into deep water.
