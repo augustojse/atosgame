@@ -22,6 +22,11 @@ var harvested: Dictionary = {}
 var buildings: Array[Dictionary] = []
 var repaired: Dictionary = {}
 var pods_ready: Array[float] = []
+var skitters: SkitterSim
+## Dropped packs: [{"pos": DVec3, "inventory": Dictionary}]
+var packs: Array[Dictionary] = []
+## The Elder Belltree, the one landmark tree of Teyra.
+var elder_dir: DVec3
 
 var _jumps: int = 0
 
@@ -40,6 +45,22 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	creature = CreatureSim.new(planet, creature_cfg, near)
 	for i in int(creature_cfg.pods):
 		pods_ready.append(0.0)
+	skitters = SkitterSim.new(planet, GameData.load_json("fauna").skitter)
+	elder_dir = _find_elder()
+
+
+## A forest point 450 to 900 m from the crash site. The seed fixes it.
+func _find_elder() -> DVec3:
+	var side := spawn_dir.tangent()
+	var other := spawn_dir.cross(side)
+	for ring in range(0, 10):
+		for i in 24:
+			var a := TAU * i / 24.0
+			var offset := side.scaled(cos(a)).add(other.scaled(sin(a))).scaled(500.0 + ring * 45.0)
+			var d := ship_pos.add(offset).normalized()
+			if planet.height(d) > 4.0 and planet.biome(d) == "forest":
+				return d
+	return ship_pos.add(side.scaled(500.0)).normalized()
 
 
 static func create() -> GameSim:
@@ -67,7 +88,7 @@ func add_player(id: int) -> Dictionary:
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
 		"rest": 0.0, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
-		"thrust_left": 0.0, "reached_orbit": false, "deaths": 0,
+		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false,
 	}
 	return players[id]
 
@@ -106,7 +127,7 @@ func is_harvested(item_id: String) -> bool:
 
 ## Apply one action. Types: harvest{id}, craft{recipe}, build{kind},
 ## repair{part}, drink, fill, eat, pick_pod, board, leave, jump, stomp, fall{speed},
-## debug_repair. Returns true when the action was legal.
+## take_pack, remove, push, return_to_ship, debug_repair. Returns true when the action was legal.
 func submit(id: int, action: Dictionary) -> bool:
 	if not players.has(id):
 		return false
@@ -164,6 +185,21 @@ func submit(id: int, action: Dictionary) -> bool:
 				return false
 			p.health -= over * float(rules.fall_damage_per_mps)
 			return true
+		"take_pack":
+			return _take_pack(id, p)
+		"remove":
+			return _remove(id, p)
+		"push":
+			if count(id, "cutter") == 0 or p.in_ship or p.riding:
+				return false
+			return skitters.push(p.pos) > 0
+		"return_to_ship":
+			p.pos = start_position()
+			p.in_ship = false
+			p.riding = false
+			p.warps += 1
+			event.emit(id, "You returned to your camp.")
+			return true
 		"debug_repair":
 			for part in items.repairs:
 				repaired[part] = true
@@ -218,7 +254,7 @@ func _craft(id: int, p: Dictionary, recipe: String) -> bool:
 	if not items.recipes.has(recipe):
 		return false
 	var r: Dictionary = items.recipes[recipe]
-	if (recipe == "cutter" or recipe == "flask") and count(id, recipe) > 0:
+	if recipe in ["cutter", "flask", "glider"] and count(id, recipe) > 0:
 		return false
 	if not has_station(r.station, p.pos):
 		event.emit(id, "You need a %s nearby." % r.station)
@@ -284,6 +320,72 @@ func _eat(id: int, p: Dictionary) -> bool:
 	return false
 
 
+func pack_near(pos: DVec3) -> int:
+	for i in packs.size():
+		if packs[i].pos.distance_to(pos) <= float(rules.reach_m):
+			return i
+	return -1
+
+
+func _take_pack(id: int, p: Dictionary) -> bool:
+	var i := pack_near(p.pos)
+	if i < 0 or p.in_ship:
+		return false
+	var left: Dictionary = packs[i].inventory
+	for item in left.keys():
+		var room := int(rules.inventory_stack) - count(id, item)
+		var taken := mini(room, int(left[item]))
+		if taken > 0:
+			_give(p, item, taken)
+			left[item] = int(left[item]) - taken
+		if left[item] <= 0:
+			left.erase(item)
+	if left.is_empty():
+		packs.remove_at(i)
+	event.emit(id, "You took your pack.")
+	return true
+
+
+## Take down the closest camp object and get all its materials back.
+func _remove(id: int, p: Dictionary) -> bool:
+	for i in buildings.size():
+		if buildings[i].pos.distance_to(p.pos) <= float(rules.reach_m):
+			var info: Dictionary = items.buildings[buildings[i].kind]
+			for item in info.cost:
+				if count(id, item) + int(info.cost[item]) > int(rules.inventory_stack):
+					event.emit(id, "You cannot carry the materials.")
+					return false
+			for item in info.cost:
+				_give(p, item, int(info.cost[item]))
+			buildings.remove_at(i)
+			event.emit(id, "Removed: %s." % info.name)
+			return true
+	return false
+
+
+func _is_warm(p: Dictionary) -> bool:
+	if p.in_ship or not is_night():
+		return true
+	for b in buildings:
+		if b.kind == "campfire" and b.pos.distance_to(p.pos) <= float(rules.campfire_warm_m):
+			return true
+	return false
+
+
+func _tick_fauna(dt: float) -> void:
+	var targets := {}
+	for id in players:
+		if not players[id].in_ship and not players[id].riding:
+			targets[id] = players[id].pos
+	var fires: Array = []
+	for b in buildings:
+		if b.kind == "campfire":
+			fires.append(b.pos)
+	for id in skitters.tick(dt, is_night(), targets, fires):
+		players[id].health -= float(skitters.config.bite_damage)
+		event.emit(id, "A skitter bit you.")
+
+
 func ripe_pods() -> int:
 	var n := 0
 	for t in pods_ready:
@@ -310,6 +412,7 @@ func tick(dt: float) -> void:
 			sprinting += 1
 	creature.tick(dt, is_night(), sprinting, _jumps)
 	_jumps = 0
+	_tick_fauna(dt)
 	for id in players:
 		_tick_player(id, players[id], dt)
 
@@ -324,6 +427,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 			and p.food > float(rules.regen_min_need):
 		p.health = minf(float(rules.max_health), p.health + float(rules.regen_per_s) * dt)
 
+	p.cold = not _is_warm(p)
 	var cost := 0.0
 	if p.sprinting:
 		cost += float(rules.sprint_cost_per_s)
@@ -338,13 +442,20 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 	else:
 		p.rest += dt
 		if p.rest >= float(rules.stamina_regen_delay_s):
-			p.stamina = minf(limit, p.stamina + float(rules.stamina_regen_per_s) * dt)
+			var rate := float(rules.stamina_regen_per_s)
+			if p.cold:
+				rate *= float(rules.cold_stamina_factor)
+			p.stamina = minf(limit, p.stamina + rate * dt)
 
 	if p.in_ship and not p.reached_orbit \
 			and planet.altitude(p.pos) >= float(flight_config.star_map_height_m):
 		p.reached_orbit = true
 		event.emit(id, "Orbit reached. One other world on the star map. Range not sufficient.")
 	if p.health <= 0.0:
+		if not p.inventory.is_empty():
+			packs.append({"pos": planet.surface_point(p.pos.normalized()), "inventory": p.inventory})
+			p.inventory = {}
+		p.warps += 1
 		p.health = float(rules.max_health)
 		p.water = float(rules.max_water) * 0.6
 		p.food = float(rules.max_food) * 0.6
@@ -352,7 +463,7 @@ func _tick_player(id: int, p: Dictionary, dt: float) -> void:
 		p.in_ship = false
 		p.riding = false
 		p.deaths += 1
-		event.emit(id, "You collapsed. You woke up at your camp.")
+		event.emit(id, "You collapsed. You woke up at your camp. Your pack is where you fell.")
 
 
 func _tick_need(p: Dictionary, need: String, grace: String, drain: float, dt: float) -> void:
@@ -397,9 +508,30 @@ func snapshot() -> Dictionary:
 	var built: Array = []
 	for b in buildings:
 		built.append([b.kind, b.pos.to_array()])
-	return {"clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	var dropped: Array = []
+	for pack in packs:
+		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
+	return {"packs": dropped, "skitters": skitters.snapshot(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
+
+
+## The parts that change every frame. Small enough for one network packet.
+func motion_snapshot() -> Dictionary:
+	var where := {}
+	for id in players:
+		where[id] = players[id].pos.to_array()
+	return {"clock": clock, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
+		"players": where}
+
+
+func apply_motion(s: Dictionary, own_id: int) -> void:
+	clock = s.clock
+	for id in s.players:
+		if id != own_id and players.has(id):
+			players[id].pos = DVec3.from_array(s.players[id])
+	creature.apply_snapshot(s.creature, is_night())
+	skitters.apply_snapshot(s.skitters)
 
 
 ## Apply the host's state on a client. The client keeps its own motion.
@@ -409,7 +541,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		if id == own_id and players.has(id) and p.deaths == players[id].deaths:
+		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "sprinting", "climbing", "riding"]:
 				p[key] = players[id][key]
 		next[id] = p
@@ -421,4 +553,8 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	repaired = s.repaired.duplicate()
 	pods_ready.assign(s.pods)
 	ship_pos = DVec3.from_array(s.ship)
+	packs.clear()
+	for d in s.packs:
+		packs.append({"pos": DVec3.from_array(d[0]), "inventory": d[1].duplicate()})
+	skitters.apply_snapshot(s.skitters)
 	creature.apply_snapshot(s.creature, is_night())

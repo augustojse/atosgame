@@ -120,3 +120,16 @@ func test_a_save_made_on_the_orrun_loads_on_the_orrun() -> void:
 	check(again.player.ride_local.distance_to(saved) < 0.05, "same place on the back")
 	await _end(again)
 	DirAccess.remove_absolute(path)
+
+
+func test_the_glider_slows_a_fall() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	game.sim.players[1].inventory["glider"] = 1
+	player.spawn(game.sim.planet.surface_point(player.upos.normalized(), 60.0), game.sim.ship_pos)
+	game.input_override.jump = true
+	await frames(180)
+	check(player.gliding, "gliding")
+	check(player.velocity.dot(player.up_vector()) > -2.5, "slow sink")
+	check(game.sim.planet.altitude(player.upos) > 20.0, "still in the air after 3 s")
+	await _end(game)

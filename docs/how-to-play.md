@@ -14,7 +14,11 @@
 | Shift, Space | Sprint, jump |
 | E | Gather, board, leave. Hold to climb a leg of the Orrun or to hold on |
 | Q, F, C | Drink, eat, fill the flask |
-| 1 to 5 | Craft: cutter, flask, ferrite plate, fuel cell, roast bulbfruit |
+| 1 to 6 | Craft: cutter, flask, ferrite plate, fuel cell, roast bulbfruit, glider |
+| Space (hold in the air) | Glide, if you have a glider |
+| X | Remove a camp object and get the materials back |
+| F5 | Save. The game also saves every 30 s and when you close it |
+| Backspace (hold 10 s) | Return to your camp if you are stuck |
 | F1 to F4 | Build: campfire, workbench, smelter, bed |
 | R | Repair the Lark |
 | V, H, Esc | Camera, help, release the mouse |
@@ -23,6 +27,7 @@
 
 ## Co-op (early)
 - Host: add `-- --host` to the run command. The port is UDP 24565.
+- A new game: add `-- --new`. The next save replaces the old one.
 - Join: add `-- --join=HOST_ADDRESS`.
 
 Co-op shares the world state. It does not draw the other players yet.
@@ -33,4 +38,4 @@ Co-op shares the world state. It does not draw the other players yet.
 - Frame times: `godot --path . --resolution 1920x1080 --gpu-index 1 -- --bench`
 
 ## Not in this build
-Glider, night cold, warmth, skitters, beacons, swimming stamina, the Orrun neck ramp, ship fuel use, saving, sound.
+Beacons and map, swimming stamina, the Orrun neck ramp, ship fuel use, hull damage, sound.

@@ -164,3 +164,65 @@ func test_a_broken_save_is_ignored() -> void:
 	file.close()
 	check(SaveGame.read(GameSim.create(), path).is_empty(), "ignored")
 	DirAccess.remove_absolute(path)
+
+
+func test_night_is_cold_except_at_a_fire() -> void:
+	var sim := _game()
+	sim.clock = float(sim.planet.config.day_length_s) * 0.8
+	sim.tick(0.1)
+	check(sim.players[1].cold, "cold at night")
+	sim.buildings.append({"kind": "campfire", "pos": sim.players[1].pos.copy()})
+	sim.tick(0.1)
+	check(not sim.players[1].cold, "warm at the fire")
+
+
+func test_death_leaves_a_pack_that_can_be_taken_back() -> void:
+	var sim := _game()
+	_give(sim, {"stone": 5})
+	var where: DVec3 = sim.players[1].pos.copy()
+	sim.players[1].health = 0.0
+	sim.tick(0.1)
+	check_eq(sim.count(1, "stone"), 0, "inventory dropped")
+	check_eq(sim.packs.size(), 1, "one pack")
+	sim.players[1].pos = sim.packs[0].pos.copy()
+	check(sim.submit(1, {"type": "take_pack"}), "take it")
+	check_eq(sim.count(1, "stone"), 5, "inventory back")
+	check(sim.packs.is_empty() and where != null, "pack gone")
+
+
+func test_removing_a_building_returns_the_materials() -> void:
+	var sim := _game()
+	_give(sim, {"stone": 4, "reedwood": 5})
+	check(sim.submit(1, {"type": "build", "kind": "campfire"}), "build")
+	check(sim.submit(1, {"type": "remove"}), "remove")
+	check_eq(sim.count(1, "stone"), 4, "stone back")
+	check(sim.buildings.is_empty(), "gone")
+
+
+func _fen_point(sim: GameSim) -> DVec3:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 20000:
+		var d := Planet.face_direction(rng.randi_range(0, 5), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+		if sim.planet.height(d) > 0.3 and sim.planet.biome(d) == "fen":
+			return sim.planet.surface_point(d)
+	return null
+
+
+func test_skitters_hunt_in_the_fen_at_night_and_fear_fire() -> void:
+	var sim := _game()
+	var fen := _fen_point(sim)
+	check(fen != null, "the planet has a fen")
+	sim.players[1].pos = fen
+	sim.tick(0.1)
+	check(sim.skitters.pack.is_empty(), "none by day")
+	sim.clock = float(sim.planet.config.day_length_s) * 0.7
+	for i in 150:
+		sim.tick(0.1)
+	check_eq(sim.skitters.pack.size(), 3, "a pack of three")
+	check(sim.players[1].health < 100.0, "they bite")
+	sim.buildings.append({"kind": "campfire", "pos": sim.players[1].pos.copy()})
+	for i in 40:
+		sim.tick(0.1)
+	for s in sim.skitters.pack:
+		check(s.pos.distance_to(fen) > 8.0, "kept away by fire")

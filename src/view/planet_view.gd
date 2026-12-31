@@ -267,6 +267,8 @@ func _add_cell(cell: Vector4i, giant: bool) -> void:
 		var clear := 45.0 if giant else 6.0
 		if ground.distance_to(sim.planet.surface_point(sim.spawn_dir)) < clear:
 			continue
+		if ground.distance_to(sim.planet.surface_point(sim.elder_dir)) < 45.0:
+			continue
 		var up: Vector3 = item.dir.to_v3()
 		var side: Vector3 = item.dir.tangent().to_v3()
 		var basis := Basis(up.cross(side), up, -side).orthonormalized().rotated(up, item.yaw)

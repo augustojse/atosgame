@@ -4,7 +4,7 @@ extends Node3D
 
 const REBASE_DISTANCE := 500.0
 const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
-const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bulbfruit"]
+const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bulbfruit", "glider"]
 
 var sim: GameSim
 var net := NetSession.new()
@@ -27,6 +27,10 @@ var _buildings: Array[Node3D] = []
 ## Empty when this run must not touch the player's save (tests and tools).
 var save_path := ""
 var _autosave := 0.0
+var _elder := Node3D.new()
+var _packs: Array[Node3D] = []
+var _skitters: Array[Node3D] = []
+var _return_held := 0.0
 
 
 func _ready() -> void:
@@ -66,6 +70,7 @@ func _ready() -> void:
 	add_child(player)
 	player.spawn(sim.start_position(), sim.ship_pos)
 	add_child(hud)
+	_setup_elder()
 	if not args.has("new") and load_game():
 		hud.show_message("Game loaded.")
 	else:
@@ -127,7 +132,7 @@ func _setup_input() -> void:
 		"down": KEY_CTRL, "sprint": KEY_SHIFT, "use": KEY_E, "drink": KEY_Q, "eat": KEY_F,
 		"fill": KEY_C, "repair": KEY_R, "camera": KEY_V, "help": KEY_H, "mouse": KEY_ESCAPE,
 		"debug_repair": KEY_F9, "save": KEY_F5,
-		"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5,
+		"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5, "craft_5": KEY_6, "remove": KEY_X, "return": KEY_BACKSPACE,
 		"build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
 	}
 	for action in keys:
@@ -193,6 +198,7 @@ func _physics_process(dt: float) -> void:
 		sim.tick(dt)
 	_context(input)
 	_hotkeys()
+	_hold_to_return(dt)
 	_autosave += dt
 	if _autosave > 30.0:
 		_autosave = 0.0
@@ -209,6 +215,7 @@ func _process(dt: float) -> void:
 	_update_ship()
 	_update_sky()
 	_update_buildings()
+	_update_landmarks()
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length())
 
 
@@ -237,6 +244,14 @@ func _context(input: PlayerInput) -> void:
 		var near_ship := player.upos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
 		if creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
 			prompt = "Hold E: climb the %s" % sim.creature_config.name
+		elif sim.pack_near(player.upos) >= 0:
+			prompt = "E: take your pack"
+			action = {"type": "take_pack"}
+		elif sim.skitters.pack.any(func(s: Dictionary) -> bool:
+				return s.pos.distance_to(player.upos) <= float(sim.skitters.config.push_range_m)) \
+				and p.inventory.get("cutter", 0) > 0:
+			prompt = "E: push the skitters away"
+			action = {"type": "push"}
 		elif not node.is_empty():
 			prompt = "E: gather %s" % node.kind
 			action = {"type": "harvest", "id": node.id}
@@ -281,12 +296,97 @@ func _hotkeys() -> void:
 	if _just("save"):
 		save_game()
 		hud.show_message("Saved.")
+	if _just("remove"):
+		net.request({"type": "remove"})
 	if _just("camera"):
 		player.first_person = not player.first_person
 	if _just("help"):
 		hud.toggle_help()
 	if _just("mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Hold Backspace when stuck. The wait stops it from being a shortcut.
+func _hold_to_return(dt: float) -> void:
+	if input_override != null or not Input.is_action_pressed("return"):
+		_return_held = 0.0
+		return
+	_return_held += dt
+	var need := float(sim.rules.return_hold_s)
+	prompt = "Returning in %d s" % ceili(need - _return_held)
+	if _return_held >= need:
+		_return_held = 0.0
+		net.request({"type": "return_to_ship"})
+
+
+func _setup_elder() -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = FloraMeshes.elder()
+	_elder.add_child(mesh)
+	var body := StaticBody3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 13.0
+	shape.height = 80.0
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.position.y = 35.0
+	body.add_child(col)
+	_elder.add_child(body)
+	add_child(_elder)
+
+
+## A transform that stands an object on the ground at a universe position.
+func _standing(pos: DVec3) -> Transform3D:
+	var up := pos.normalized().to_v3()
+	var side := pos.tangent().to_v3()
+	return Transform3D(Basis(up.cross(side), up, -side).orthonormalized(), pos.sub(origin).to_v3())
+
+
+func _update_landmarks() -> void:
+	_elder.transform = _standing(sim.planet.surface_point(sim.elder_dir))
+	_match_count(_packs, sim.packs.size(), _make_pack)
+	for i in _packs.size():
+		_packs[i].transform = _standing(sim.packs[i].pos)
+	_match_count(_skitters, sim.skitters.pack.size(), _make_skitter)
+	for i in _skitters.size():
+		_skitters[i].transform = _standing(sim.skitters.pack[i].pos)
+		var to := player.upos.sub(sim.skitters.pack[i].pos).to_v3()
+		var up := _skitters[i].basis.y
+		to -= up * to.dot(up)
+		if to.length() > 0.5:
+			_skitters[i].basis = Basis(to.normalized().cross(up), up, -to.normalized()).orthonormalized()
+
+
+func _match_count(nodes: Array[Node3D], wanted: int, make: Callable) -> void:
+	while nodes.size() < wanted:
+		var node: Node3D = make.call()
+		add_child(node)
+		nodes.append(node)
+	while nodes.size() > wanted:
+		nodes.pop_back().queue_free()
+
+
+func _make_pack() -> Node3D:
+	var node := Node3D.new()
+	var m := LowPoly.new()
+	m.blob(Vector3(0, 0.35, 0), Vector3(0.4, 0.35, 0.3), Color(0.92, 0.60, 0.24), 6, 4)
+	m.blob(Vector3(0, 0.8, 0), Vector3(0.12, 0.12, 0.12), Color(1.0, 0.9, 0.5, 0.0), 5, 3)
+	m.instance(LowPoly.material(2.0), node)
+	return node
+
+
+func _make_skitter() -> Node3D:
+	var node := Node3D.new()
+	var m := LowPoly.new()
+	var shell := Color(0.30, 0.18, 0.28)
+	m.blob(Vector3(0, 0.6, 0.1), Vector3(0.45, 0.3, 0.7), shell, 7, 4)
+	m.blob(Vector3(0, 0.65, -0.65), Vector3(0.25, 0.2, 0.3), shell.lightened(0.1), 6, 3)
+	for side: float in [-1.0, 1.0]:
+		m.blob(Vector3(side * 0.14, 0.72, -0.9), Vector3(0.06, 0.06, 0.06), Color(1.0, 0.4, 0.3, 0.0), 5, 3)
+		for z: float in [-0.35, 0.1, 0.55]:
+			m.tube(Vector3(side * 0.3, 0.6, z), Vector3(side * 0.85, 0.0, z), 0.08, 0.03, 4, shell)
+	m.instance(LowPoly.material(2.0), node)
+	return node
 
 
 func _on_foot_landed(pos: DVec3) -> void:
@@ -338,15 +438,18 @@ func _update_sky() -> void:
 
 
 func _update_buildings() -> void:
-	while _buildings.size() < sim.buildings.size():
-		_buildings.append(_make_building(sim.buildings[_buildings.size()].kind))
-		add_child(_buildings.back())
+	var kinds := sim.buildings.map(func(b: Dictionary) -> String: return b.kind)
+	if kinds != _buildings.map(func(n: Node3D) -> String: return n.get_meta("kind")):
+		for node in _buildings:
+			node.queue_free()
+		_buildings.clear()
+		for kind: String in kinds:
+			var node := _make_building(kind)
+			node.set_meta("kind", kind)
+			add_child(node)
+			_buildings.append(node)
 	for i in _buildings.size():
-		var pos: DVec3 = sim.buildings[i].pos
-		var up := pos.normalized().to_v3()
-		var side := pos.tangent().to_v3()
-		_buildings[i].transform = Transform3D(Basis(up.cross(side), up, -side).orthonormalized(),
-				pos.sub(origin).to_v3() + Vector3.ZERO)
+		_buildings[i].transform = _standing(sim.buildings[i].pos)
 
 
 func _make_building(kind: String) -> Node3D:

@@ -91,6 +91,17 @@ func _run() -> void:
 	_look_at(sim.ship_pos, 0.02)
 	await _shot("05-night")
 	sim.clock = float(sim.planet.config.day_length_s) * 0.2
+	# The canyon and the Elder Belltree.
+	var canyon := sim.planet.canyon_center()
+	_go(canyon, 1.0)
+	await _settle()
+	_look_at(sim.planet.surface_point(canyon.add(sim.planet._canyon_axis.scaled(0.05)).normalized(), 40.0), 0.05)
+	await _shot("08-canyon")
+	var elder := sim.planet.surface_point(sim.elder_dir)
+	_go(_near(elder, 210.0, 1.0), 0.5)
+	await _settle()
+	_look_at(elder, 0.45)
+	await _shot("09-elder-belltree")
 	# Flight.
 	sim.submit(1, {"type": "debug_repair"})
 	_go(spawn.normalized(), 0.5)

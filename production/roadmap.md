@@ -64,9 +64,3 @@ Note: The "Build first playable planet" work owns the engine choice and its comp
 | Personal project or product? | A product for sale at a later date |
 | How many players in one world? | 4 at most. More only after a No Man's Sky style multiplayer works without performance problems. |
 | What are the specifications of the target PC? | Open. The PC `ajse-nitrok` has an i7-9750H, a GTX 1650 Mobile and 15 GB RAM (2026-12-31). |
-
-## In progress (read this before you start work)
-
-- 2026-12-31: the thread "Build first playable planet" owns the rest of Stage 1: saving, biome
-  landforms and canyon, the Elder Belltree, night cold, glider, skitters. It edits `src/`, `data/`,
-  `tests/` and `tools/bench.gd`. Scheduled runs: do not start work in these folders until this line is removed.
