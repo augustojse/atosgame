@@ -73,6 +73,14 @@ You get experience (XP) from the things that you do. Every 2 levels give 1 talen
 
 To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
 
+## Story and tasks
+
+Three old survey beacons tell the first chapter. Each one is a stone with a tall gold light.
+1. Press Esc (Start), then choose "Tasks". It shows the distance and the side of the next beacon.
+2. Go to the stone and press E.
+
+The "Tasks" page keeps the logs that you read, and counts your landmarks and creature friends.
+
 ## Long trips
 
 The build menu (B) has two camp items for trips.

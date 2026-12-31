@@ -12,6 +12,10 @@ var buildings: Dictionary = {}
 var pieces: Dictionary = {}
 ## Returns the lines of the inventory page.
 var inventory_rows := Callable()
+## Returns the lines of the task page: {"text"}.
+var task_rows := Callable()
+## The words on the survey log page: [title, text].
+var log_words: Array = ["", ""]
 ## The rows that the inventory page shows now.
 var shown_rows: Array = []
 ## Returns the lines of the skills page: {"text"} for a title, and {"text",
@@ -61,8 +65,10 @@ func back() -> void:
 	match page:
 		"settings", "join":
 			_show("start" if _first == "start" else "pause")
-		"skills", "creatures":
+		"skills", "creatures", "tasks":
 			_show("pause")
+		"log":
+			chosen.emit("resume", "")
 		"inventory", "build":
 			if _first == "pause" and _from_pause:
 				_show("pause")
@@ -101,6 +107,7 @@ func _show(name: String) -> void:
 			_button("Resume", func() -> void: chosen.emit("resume", ""))
 			_button("Inventory", func() -> void: _open_from_pause("inventory"))
 			_button("Build", func() -> void: _open_from_pause("build"))
+			_button("Tasks", func() -> void: _show("tasks"))
 			_button("Skills", func() -> void: _show("skills"))
 			_button("Creatures", func() -> void: _show("creatures"))
 			_button("Return to the ship", func() -> void: chosen.emit("return", ""))
@@ -155,6 +162,20 @@ func _show(name: String) -> void:
 				var short := String(pieces[id].name).substr(String(pieces[id].name).find(" ") + 1)
 				_entry(by_material[material], "%s  (%s)" % [short.capitalize(), cost_text(pieces[id])],
 						"piece", id)
+			_button("Close", back)
+		"tasks":
+			_title("Tasks")
+			for row: String in task_rows.call():
+				var label := Label.new()
+				label.text = row
+				_box.add_child(label)
+			_button("Back", back)
+		"log":
+			_title(log_words[0])
+			var words := Label.new()
+			words.text = log_words[1]
+			words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_box.add_child(words)
 			_button("Close", back)
 		"creatures":
 			_title("Creatures")
