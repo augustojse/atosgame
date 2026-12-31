@@ -14,6 +14,8 @@ var pieces: Dictionary = {}
 var inventory_rows := Callable()
 ## Returns the lines of the task page: {"text"}.
 var task_rows := Callable()
+## The lines of the star map.
+var map_rows: Callable
 ## The words on the survey log page: [title, text].
 var log_words: Array = ["", ""]
 ## The rows that the inventory page shows now.
@@ -74,7 +76,7 @@ func back() -> void:
 			_show("start" if _first == "start" else "pause")
 		"skills", "creatures", "tasks":
 			_show("pause")
-		"log":
+		"log", "map":
 			chosen.emit("resume", "")
 		"inventory", "build":
 			if _first == "pause" and _from_pause:
@@ -177,6 +179,21 @@ func _show(name: String) -> void:
 				label.text = row
 				_box.add_child(label)
 			_button("Back", back)
+		"map":
+			_title("Star map")
+			for row: Dictionary in map_rows.call():
+				if not row.has("argument"):
+					var label := Label.new()
+					label.text = row.text
+					_box.add_child(label)
+					continue
+				var button := Button.new()
+				button.text = row.text
+				button.disabled = not row.open
+				var to: String = row.argument
+				button.pressed.connect(func() -> void: chosen.emit("travel", to))
+				_box.add_child(button)
+			_button("Close", back)
 		"log":
 			_title(log_words[0])
 			var words := Label.new()

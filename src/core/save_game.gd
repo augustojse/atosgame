@@ -21,7 +21,7 @@ static func read_world(base: String) -> String:
 	if file == null:
 		return Travel.HOME
 	var world := file.get_as_text().strip_edges()
-	return world if world == Travel.other(Travel.HOME) else Travel.HOME
+	return world if Galaxy.exists(world) else Travel.HOME
 
 
 static func write_world(base: String, world: String) -> void:
@@ -32,7 +32,12 @@ static func write_world(base: String, world: String) -> void:
 
 ## Forget the other worlds, for a new game. The next save replaces the home one.
 static func forget_worlds(base: String) -> void:
-	for path: String in [world_path(base, Travel.other(Travel.HOME)), base + ".world"]:
+	var paths := [base + ".world"]
+	for system: Dictionary in Galaxy.systems():
+		for world: Dictionary in system.worlds:
+			if world.id != Travel.HOME:
+				paths.append(world_path(base, world.id))
+	for path: String in paths:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 

@@ -1,0 +1,9 @@
+{
+  "seed": 5120, "jump_item": "fuel_cell",
+  "home": {"name": "Atos", "worlds": ["teyra", "vesh"]},
+  "systems": 3, "worlds_per_system": 2,
+  "name_start": ["Ka", "Ora", "Siv", "Tel", "Umb", "Ysa", "Bren", "Cal", "Ixa", "Nor"],
+  "name_end": ["ris", "dune", "mir", "thos", "vek", "lia", "gard", "pha", "rou", "zen"],
+  "place_start": ["Quiet", "Broken", "Amber", "Hollow", "Silver", "Thorn", "Sunken", "Pale", "Singing", "Old", "Ashen", "Green"],
+  "place_end": ["Shelf", "Reach", "Coast", "Stairs", "Wood", "Basin", "Crown", "Fields"]
+}

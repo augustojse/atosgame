@@ -11,11 +11,6 @@ const CARRIED := ["inventory", "xp", "talents", "recent", "study", "health", "st
 const ARRIVE_M := 1800.0
 
 
-## Each world links to one other world.
-static func other(world: String) -> String:
-	return "vesh" if world == HOME else HOME
-
-
 ## What goes with the player and the ship.
 static func pack(sim: GameSim, id: int) -> Dictionary:
 	var p: Dictionary = sim.players[id]

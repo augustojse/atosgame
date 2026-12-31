@@ -213,12 +213,14 @@ func _arrive() -> void:
 	save_game()
 
 
-## Fly the ship to the other world. The game loads that world.
-func travel() -> void:
+## Fly the ship to another world. The game loads that world.
+func travel(to: String) -> void:
 	if net.active:
 		hud.show_message("Travel between worlds works only in solo play for now.")
 		return
-	var to := Travel.other(sim.world)
+	if not sim.pay_flight(net.local_id(), to):
+		hud.show_message("You cannot fly there. Another star needs 1 fuel cell.")
+		return
 	arriving = {"world": to, "bag": Travel.pack(sim, net.local_id())}
 	save_game()
 	if base_save != "":
@@ -242,6 +244,7 @@ func _setup_menu() -> void:
 	menu.pieces = sim.building.data.pieces
 	menu.inventory_rows = _inventory_rows
 	menu.task_rows = _task_rows
+	menu.map_rows = _map_rows
 	menu.chosen.connect(_on_menu)
 	menu.setting_changed.connect(func(key: String, value: Variant) -> void:
 		settings.put(key, value)
@@ -269,6 +272,24 @@ func _update_companion() -> void:
 	else:
 		wild_view.found = at
 		hud.companion = "Your %s smells %s %s." % [title, p.seek, place_from_here(at)]
+
+
+## The star map: {"text"} for a system, and a button for each world.
+func _map_rows() -> Array:
+	var rows: Array = []
+	var p: Dictionary = sim.players[net.local_id()]
+	rows.append({"text": "You have %d fuel cells. A flight to another star uses 1." \
+			% sim.count(net.local_id(), "fuel_cell")})
+	for system: Dictionary in Galaxy.systems():
+		rows.append({"text": "The %s system" % system.name})
+		for world: Dictionary in system.worlds:
+			var price := Galaxy.cost(sim.world, world.id)
+			var here: bool = world.id == sim.world
+			rows.append({"text": "%s%s" % [world.name, " (you are here)" if here
+					else " (1 fuel cell)" if not price.is_empty() else ""],
+					"argument": world.id, "open": not here \
+							and (price.is_empty() or p.inventory.get("fuel_cell", 0) > 0)})
+	return rows
 
 
 ## The lines of the skills page of the menu.
@@ -565,6 +586,9 @@ func _on_menu(command: String, argument: String) -> void:
 			net.request({"type": "learn", "talent": argument})
 		"respec":
 			net.request({"type": "respec"})
+		"travel":
+			_close_menu()
+			travel(argument)
 		"craft":
 			net.request({"type": "craft", "recipe": argument})
 		"eat", "drink", "release":
@@ -845,8 +869,7 @@ func _context(input: PlayerInput) -> void:
 			prompt = "%s: leave the Lark" % use
 			action = {"type": "leave"}
 		elif sim.can_travel(net.local_id()):
-			var other: Dictionary = GameData.load_json("worlds")[Travel.other(sim.world)]
-			prompt = "%s: fly to %s" % [use, other.get("name", "Teyra")]
+			prompt = "%s: open the star map" % use
 			action = {"type": "travel"}
 	elif player.mode == "ride":
 		var spot := sim.burr_spot(net.local_id())
@@ -961,7 +984,8 @@ func _interact(action: Dictionary) -> void:
 			menu.open("log")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		"travel":
-			travel()
+			menu.open("map")
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		"water":
 			net.request({"type": "fill"})
 			net.request({"type": "drink"})
