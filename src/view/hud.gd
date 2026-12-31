@@ -106,7 +106,8 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 		_goal.text = _goal.text.replace("(R)", "(Y)").replace("(E)", "(X)") \
 				.replace("hold E", "hold X")
 	var alt := sim.planet.altitude(p.pos)
-	var lines := "%s   %s   altitude %d m" % [sim.planet.config.name,
+	var lines := "%s, %s   %s   altitude %d m" % [sim.planet.config.name,
+			sim.regions.data.regions[int(p.region)].name,
 			"night" if sim.is_night_at(p.pos) else "day", roundi(alt)]
 	if p.cold:
 		lines += "   cold"

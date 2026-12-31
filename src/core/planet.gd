@@ -16,6 +16,10 @@ const FACES: Array = [
 var config: Dictionary
 var radius: float
 var seed_value: int
+## Places kept free of giant plants, so that a landmark is in view. Set once,
+## before any chunk is built.
+var clearings: Array[DVec3] = []
+const CLEARING_M := 75.0
 
 var _continent := FastNoiseLite.new()
 var _mountain := FastNoiseLite.new()
@@ -61,6 +65,13 @@ static func face_direction(face: int, a: float, b: float) -> DVec3:
 		n.x + u.x * ta + v.x * tb,
 		n.y + u.y * ta + v.y * tb,
 		n.z + u.z * ta + v.z * tb).normalized()
+
+
+func in_clearing(dir: DVec3) -> bool:
+	for at in clearings:
+		if dir.distance_to(at) * radius < CLEARING_M:
+			return true
+	return false
 
 
 func height(dir: DVec3) -> float:

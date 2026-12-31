@@ -38,7 +38,7 @@ static func cell_items(planet: Planet, cell: Vector4i) -> Array[Dictionary]:
 		var scale := rng.randf_range(0.75, 1.25)
 		var yaw := rng.randf() * TAU
 		var h := planet.height(d)
-		if h < 0.8:
+		if h < 0.8 or (giant and planet.in_clearing(d)):
 			continue
 		var kind := _pick(mixes[planet.biome(d)], roll, giant)
 		if kind == "":
