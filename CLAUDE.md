@@ -5,14 +5,11 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: [CHOOSE: Web / Godot 4 / Unity / Unreal Engine 5]
-- **Language**: [CHOOSE: TypeScript / GDScript / C# / C++ / Blueprint]
-- **Version Control**: Git with trunk-based development
-- **Build System**: [SPECIFY after choosing engine]
-- **Asset Pipeline**: [SPECIFY after choosing engine]
-
-> **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
-> dedicated sub-specialists. Use the set matching your engine.
+- **Engine**: Godot 4.8 stable
+- **Language**: GDScript
+- **Version Control**: Git, one branch per thread, pull requests
+- **Code and tests**: `src/`, `tests/unit/` (run with `bash tools/ci/check.sh`)
+- **Engine record**: `project.yaml` and `docs/architecture/adr-0001*`
 
 ## Project Structure
 
@@ -62,6 +59,18 @@ See `docs/COLLABORATIVE-DESIGN-PRINCIPLE.md` for full protocol and examples.
 
 > **First session?** Say "make me a game" (`/prototype`), or run `/start` to begin
 > the guided onboarding flow.
+
+## Autonomous cloud work (overrides the protocol above)
+
+Augusto asked Claude to work alone while they are away (2026-12-31). This applies to
+cloud threads and scheduled runs:
+
+- Do not wait for "May I write" approval. Decide, record the choice in the PR, continue.
+- Commit and push to your own branch and open a PR. **Do not merge**: Augusto decides.
+- No spending, no paid generation, no installs on Augusto's PC: they did not approve them.
+- The repository is public. Do not commit personal data or keys.
+- Done means `bash tools/ci/check.sh` passes and the `verify` skill is complete.
+- Follow `production/automation.md` and the order in `production/roadmap.md`.
 
 ## Coding Standards
 
