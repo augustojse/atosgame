@@ -1,0 +1,42 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Required checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Full release number. Keep it equal to the pin in project.yaml.
+      GODOT_VERSION: 4.8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Install Godot (only for a Godot project)
+        if: hashFiles('project.godot', 'src/project.godot') != ''
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          zip="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$zip"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          grep " $zip\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$zip"
+          mkdir -p "$HOME/bin"
+          mv "${zip%.zip}" "$HOME/bin/godot"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Test the check script
+        run: bash tools/ci/check_test.sh
+
+      - name: Run checks
+        run: bash tools/ci/check.sh
