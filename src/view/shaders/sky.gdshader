@@ -8,6 +8,8 @@ uniform float space = 0.0;
 uniform float drift = 0.0;
 // 0 is a clear sky, 1 is full cloud.
 uniform float cover : hint_range(0.0, 1.0) = 0.45;
+// Each world has its own air.
+uniform vec3 tint = vec3(1.0);
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -41,7 +43,7 @@ void sky() {
 	vec3 horizon = mix(vec3(0.02, 0.03, 0.08), vec3(0.50, 0.70, 0.80), day);
 	float dusk = (1.0 - smoothstep(0.0, 0.35, abs(sun_height)));
 	horizon = mix(horizon, vec3(0.85, 0.40, 0.35), dusk * max(dot(EYEDIR, sun_dir), 0.0));
-	vec3 air = mix(horizon, zenith, pow(clamp(elevation, 0.0, 1.0), 0.55));
+	vec3 air = mix(horizon, zenith, pow(clamp(elevation, 0.0, 1.0), 0.55)) * tint;
 
 	float star = step(0.9975, hash(floor(EYEDIR * 280.0)));
 	vec3 void_color = vec3(0.001, 0.002, 0.006) + vec3(star);

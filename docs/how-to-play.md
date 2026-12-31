@@ -125,6 +125,17 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 - In a storm, you are cold. Cold makes stamina come back more slowly. Stand near a campfire or a tent.
 - A season lasts 3 game days (90 minutes): calm, bloom (plants give 1 more) and dry (you get thirsty faster).
 
+## The second world (Vesh)
+
+1. Repair all 3 systems of the Lark.
+2. Board the Lark and climb above 2000 m.
+3. Press E to fly to Vesh.
+4. Fly down and land. To go home, do steps 2 and 3 again.
+
+- Your pack, skills and repaired ship go with you. Each world keeps its own buildings, animals and gathered plants.
+- Vesh is smaller and has lower gravity, red ground and a purple sea. It has its own animals.
+- Travel works only when you play alone. Co-op is only on Teyra.
+
 ## Water
 
 1. Swim into deep water.

@@ -71,6 +71,9 @@ func setup(game: GameSim) -> void:
 	_split = float(t.split_factor)
 	_terrain_material.shader = preload("res://src/view/shaders/terrain.gdshader")
 	_water_material.shader = preload("res://src/view/shaders/water.gdshader")
+	var water: Dictionary = planet.config.get("water", {})
+	for part: String in water:
+		_water_material.set_shader_parameter(part, Vector3(water[part][0], water[part][1], water[part][2]))
 	_meshes = FloraMeshes.build_all()
 	_far_meshes = FloraMeshes.build_far()
 	_cell_jobs = CellJobs.new(_prepare_cell)

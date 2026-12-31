@@ -380,25 +380,32 @@ func biome(dir: DVec3) -> String:
 ## Ground color from biome, height and slope (0 = flat, 1 = cliff).
 func color(dir: DVec3, h: float, slope: float) -> Color:
 	if h < 1.2:
-		return Color(0.80, 0.70, 0.52)
+		return _paint("sand", Color(0.80, 0.70, 0.52))
 	if slope > 0.3:
 		# Banded rock on cliffs and canyon walls.
 		var band := 0.06 if fposmod(h, 9.0) < 4.5 else -0.04
-		return _toned(dir, Color(0.46 + band, 0.34 + band * 0.5, 0.42))
+		var rock := _paint("rock", Color(0.46, 0.34, 0.42))
+		return _toned(dir, Color(rock.r + band, rock.g + band * 0.5, rock.b))
 	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
 	var shade := _detail.get_noise_3dv(p * 0.37) * 0.12
 	var base: Color
 	match biome(dir):
 		"forest":
-			base = Color(0.20, 0.56, 0.44)
+			base = _paint("forest", Color(0.20, 0.56, 0.44))
 		"steppe":
-			base = Color(0.68, 0.62, 0.30)
+			base = _paint("steppe", Color(0.68, 0.62, 0.30))
 		"fen":
-			base = Color(0.30, 0.34, 0.46)
+			base = _paint("fen", Color(0.30, 0.34, 0.46))
 		_:
-			base = Color(0.56, 0.52, 0.55) if h < 130.0 else Color(0.90, 0.92, 0.97)
+			base = _paint("high", Color(0.56, 0.52, 0.55)) if h < 130.0 else Color(0.90, 0.92, 0.97)
 	base = _toned(dir, base)
 	return base.lightened(shade) if shade > 0.0 else base.darkened(-shade)
+
+
+## The ground color of this world, if it has its own.
+func _paint(part: String, usual: Color) -> Color:
+	var own: Array = config.get("palette", {}).get(part, [])
+	return usual if own.is_empty() else Color(own[0], own[1], own[2])
 
 
 ## True when there is open water within `range_m` of the direction.

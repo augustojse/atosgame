@@ -81,6 +81,11 @@ Tame a wild animal and take a young one with you.
 Play for more than 5 minutes. The numbers are in `data/weather.json`.
 - Do rain and storms come too often? Do they look good?
 
+## The second world (after the ship is repaired)
+
+Fly to Vesh and walk for a few minutes.
+- Does Vesh feel like a different world? What must be more different?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.
