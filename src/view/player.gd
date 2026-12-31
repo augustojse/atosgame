@@ -4,6 +4,8 @@ extends CharacterBody3D
 ## flying the Lark. Movement happens here; rules happen in GameSim.
 
 const HALF_HEIGHT := 0.9
+## A jump still works this long after the ground drops away under a step.
+const COYOTE_S := 0.15
 
 var sim: GameSim
 var net: NetSession
@@ -30,6 +32,7 @@ var _hop := 0.0
 var _hop_speed := 0.0
 var _fall_speed := 0.0
 var _walk_phase := 0.0
+var _ground_left := 0.0
 var _warps := 0
 var gliding := false
 var _glider := Node3D.new()
@@ -89,6 +92,16 @@ func restore(p: Dictionary, view: Dictionary) -> void:
 
 func state() -> Dictionary:
 	return sim.players[net.local_id()]
+
+
+## On the ground, or only just off it.
+func is_grounded() -> bool:
+	return _ground_left > 0.0
+
+
+## How far the walk cycle is, in radians. A foot lands every half turn.
+func walk_phase() -> float:
+	return _walk_phase
 
 
 func up_vector() -> Vector3:
@@ -181,15 +194,19 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	var flat := velocity - vertical
 	flat = flat.lerp(wish * speed, 1.0 - exp(-10.0 * dt))
 	var gravity := float(sim.planet.config.gravity)
+	_ground_left = COYOTE_S if is_on_floor() else maxf(0.0, _ground_left - dt)
 	if swimming:
 		vertical = up * clampf((-1.0 - height) * 3.0, -1.0, 2.5)
 		if input.jump:
 			vertical = up * 2.5
 	elif is_on_floor():
-		if input.jump_pressed:
-			vertical = up * sqrt(2.0 * gravity * float(rules.jump_height_m))
+		# Without this, a small rise in the ground throws the player into the air.
+		vertical = Vector3.ZERO
 	else:
 		vertical -= up * gravity * dt
+	if not swimming and input.jump_pressed and is_grounded():
+		vertical = up * sqrt(2.0 * gravity * float(rules.jump_height_m))
+		_ground_left = 0.0
 	# Hold jump while falling to open the glider.
 	gliding = input.jump and not swimming and not is_on_floor() and velocity.dot(up) < -1.0 \
 			and p.inventory.get("glider", 0) > 0
@@ -205,7 +222,7 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	_sync_from_body()
 	# Safety net: never sink through the ground while chunks are loading.
 	var below := sim.planet.altitude(upos)
-	if below < -0.6:
+	if below < -1.5:
 		upos = sim.planet.surface_point(upos.normalized(), 0.05)
 		position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
 		velocity -= up * minf(0.0, velocity.dot(up))

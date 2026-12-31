@@ -70,7 +70,7 @@ Its order does not change. Start these items after it releases `src/`.
 - [ ] **A5. Ground detail:** grass, rocks and plant groups that move in wind.
 - [ ] **A6. Player model and animation:** walk, run, climb, glide. Use a free asset with a licence that permits sale.
 - [ ] **A7. Orrun feel:** foot placement, weight, sound, warnings, reactions to the player. **Person.**
-- [ ] **A8. Sound and music,** first pass. _Taken by the thread "Build first playable planet"._
+- [x] **A8. Sound and music,** first pass. Sounds are made in code (`src/view/sound/`). Proof: `tests/unit/sound_test.gd`. Not done: music for each biome, and a person has not listened yet.
 - [ ] **A9. Main menu, settings, gamepad, short teaching steps.**
 - [ ] **A10. Playtest the whole loop.** A person plays from crash to orbit and writes the problems. **Person.**
 
