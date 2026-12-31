@@ -66,9 +66,15 @@ Augusto asked Claude to work alone while they are away (2026-12-31). This applie
 cloud threads and scheduled runs:
 
 - Do not wait for "May I write" approval. Decide, record the choice in the PR, continue.
-- Commit and push to your own branch and open a PR. **Do not merge**: Augusto decides.
-- No spending, no paid generation, no installs on Augusto's PC: they did not approve them.
-- The repository is public. Do not commit personal data or keys.
+- Ask Augusto only when work cannot continue without the answer.
+- Commit and push to your own branch and open a PR. You may merge **your own** PR
+  when "Required checks" passes on its current head and it has no conflict.
+- Do not spend money or paid credits. Use free tools: `docs/research/free-tools.md`.
+  Record where money would help most in `production/budget-priorities.md`.
+- You may install tools that the game needs on `ajse-nitrok`. Say what you installed.
+- Downsize: a playable game and fast progress come before breadth.
+- The repository is public. Do not commit personal data, keys, or asset files whose
+  licence forbids redistribution.
 - Done means `bash tools/ci/check.sh` passes and the `verify` skill is complete.
 - Follow `production/automation.md` and the order in `production/roadmap.md`.
 
