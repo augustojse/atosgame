@@ -2,11 +2,9 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 void fragment() {
-	// Flat low-poly shading from screen derivatives, so meshes can stay indexed.
-	vec3 n = cross(dFdx(VERTEX), dFdy(VERTEX));
-	// Edge-on triangles give a zero cross product. normalize() of it is NaN,
-	// and glow spreads one NaN pixel into a large white disc.
-	NORMAL = dot(n, n) > 1e-24 ? normalize(n) : VIEW;
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	// Interpolation at triangle edges can leave the 0..1 range with MSAA, and
+	// pow() of a negative number is not a number.
+	// Sunlit ground reads too pale at full strength.
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * 0.65;
 	ROUGHNESS = 0.95;
 }

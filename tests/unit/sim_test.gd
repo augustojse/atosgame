@@ -216,7 +216,11 @@ func test_skitters_hunt_in_the_fen_at_night_and_fear_fire() -> void:
 	sim.players[1].pos = fen
 	sim.tick(0.1)
 	check(sim.skitters.pack.is_empty(), "none by day")
-	sim.clock = float(sim.planet.config.day_length_s) * 0.7
+	for i in 40:
+		sim.clock = float(sim.planet.config.day_length_s) * i / 40.0
+		if sim.is_night_at(fen) and sim.sun_direction().dot(fen.normalized().to_v3()) < -0.3:
+			break
+	check(sim.is_night_at(fen), "night in the fen")
 	for i in 150:
 		sim.tick(0.1)
 	check_eq(sim.skitters.pack.size(), 3, "a pack of three")
@@ -226,3 +230,22 @@ func test_skitters_hunt_in_the_fen_at_night_and_fear_fire() -> void:
 		sim.tick(0.1)
 	for s in sim.skitters.pack:
 		check(s.pos.distance_to(fen) > 8.0, "kept away by fire")
+
+
+func test_day_and_night_depend_on_the_place() -> void:
+	var sim := _game()
+	var near := sim.ship_pos
+	var far := near.scaled(-1.0)
+	check(not sim.is_night_at(near), "morning at the crash site")
+	check(sim.is_night_at(far), "night on the other side")
+
+
+func test_terrain_normals_are_valid_and_point_out() -> void:
+	var sim := _game()
+	var data := ChunkBuilder.build(sim.planet, Vector4i(4, 7, 60, 60), 24)
+	var up: Vector3 = data.center.normalized().to_v3()
+	var bad := 0
+	for n: Vector3 in data.mesh_normals:
+		if not n.is_finite() or absf(n.length() - 1.0) > 0.01 or n.dot(up) < 0.0:
+			bad += 1
+	check_eq(bad, 0, "bad normals")

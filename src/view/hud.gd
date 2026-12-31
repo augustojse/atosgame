@@ -87,7 +87,7 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float) -> v
 	_goal.text = sim.objective(id)
 	var alt := sim.planet.altitude(p.pos)
 	var lines := "%s   %s   altitude %d m" % [sim.planet.config.name,
-			"night" if sim.is_night() else "day", roundi(alt)]
+			"night" if sim.is_night_at(p.pos) else "day", roundi(alt)]
 	if p.cold:
 		lines += "   cold"
 	if p.in_ship:
