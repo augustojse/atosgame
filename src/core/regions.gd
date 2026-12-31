@@ -32,7 +32,7 @@ func _init(p: Planet, d: Dictionary, camp: DVec3) -> void:
 		var tone: Array = d.regions[i].get("tone", [0, 0, 0])
 		planet.region_looks.append({"centre": centres[i].to_v3(),
 				"tone": Color(tone[0], tone[1], tone[2]), "amount": d.regions[i].get("amount", 0.0),
-				"land": d.regions[i].get("land", "")})
+				"land": d.regions[i].get("land", ""), "plants": d.regions[i].get("plants", {})})
 	planet.seal_regions()
 	for i in count:
 		var want := centres[i]

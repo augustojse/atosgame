@@ -86,7 +86,7 @@ Its order does not change. Start these items after it releases `src/`.
 ### Stage 3: one star system
 
 - [x] **C1.** Caves and overhangs: keep the height field, add cave meshes where needed. See `docs/architecture/adr-0002-caves-and-overhangs.md`.
-- [ ] **C2.** World generator with the axes in `design/gdd/world-generation.md`, regions and landmarks. _Taken by the thread "Build first playable planet". Regions, landmarks, ground colors and landforms are in. Plants of each region follow._
+- [x] **C2.** World generator with the axes in `design/gdd/world-generation.md`, regions and landmarks. _Taken by the thread "Build first playable planet". Regions, landmarks, ground colors, landforms and plant mixes are in. New plant species belong to C3._
 - [ ] **C3.** A creature generator: body plans, sizes, colors and behaviours from data.
 - [ ] **C4.** Second world, then third and fourth, each with one giant.
 - [ ] **C5.** Weather and seasons that change play.

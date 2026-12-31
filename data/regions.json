@@ -2,12 +2,12 @@
   "found_m": 45, "draw_m": 2500, "edge_m": 40, "blend_m": 250, "home_landmark_m": 520,
   "regions": [
     {"name": "Lantern Reach", "landmark": "The Old Arch", "kind": "arch"},
-    {"name": "Glass Shelf", "land": "flats", "landmark": "The Singing Crystals", "kind": "crystals", "tone": [0.62, 0.8, 0.95], "amount": 0.6},
-    {"name": "Howling Spine", "land": "spines", "landmark": "The Needle", "kind": "needle", "tone": [0.3, 0.3, 0.4], "amount": 0.55},
-    {"name": "Mosswater", "land": "isles", "landmark": "The Great Cap", "kind": "cap", "tone": [0.14, 0.46, 0.18], "amount": 0.6},
-    {"name": "The Pale Crown", "land": "pits", "landmark": "The Bone Ring", "kind": "ribs", "tone": [0.86, 0.82, 0.74], "amount": 0.65},
-    {"name": "Emberstep", "land": "terraces", "landmark": "The Stone Tower", "kind": "stack", "tone": [0.72, 0.3, 0.18], "amount": 0.6},
-    {"name": "Thornfield", "land": "pillars", "landmark": "The Thorn Gate", "kind": "horns", "tone": [0.52, 0.2, 0.4], "amount": 0.55},
-    {"name": "Farlight", "land": "dunes", "landmark": "The Sleeping Beacon", "kind": "beacon", "tone": [0.9, 0.66, 0.26], "amount": 0.5}
+    {"name": "Glass Shelf", "land": "flats", "plants": {"spire": 4, "bell": 0.1, "frond": 0.2, "grass": 0.3, "stone": 1.5}, "landmark": "The Singing Crystals", "kind": "crystals", "tone": [0.62, 0.8, 0.95], "amount": 0.6},
+    {"name": "Howling Spine", "land": "spines", "plants": {"spire": 3, "bell": 0.4, "stone": 2, "grass": 0.6}, "landmark": "The Needle", "kind": "needle", "tone": [0.3, 0.3, 0.4], "amount": 0.55},
+    {"name": "Mosswater", "land": "isles", "plants": {"bell": 1.5, "frond": 3, "grass": 1.5, "fiber": 2, "glowsap": 2}, "landmark": "The Great Cap", "kind": "cap", "tone": [0.14, 0.46, 0.18], "amount": 0.6},
+    {"name": "The Pale Crown", "land": "pits", "plants": {"frond": 4, "bell": 0.15, "spire": 0.5, "grass": 0.4, "glowsap": 2}, "landmark": "The Bone Ring", "kind": "ribs", "tone": [0.86, 0.82, 0.74], "amount": 0.65},
+    {"name": "Emberstep", "land": "terraces", "plants": {"spire": 2, "bell": 0.05, "frond": 0.1, "grass": 0.3, "ferrite": 2, "stone": 1.5}, "landmark": "The Stone Tower", "kind": "stack", "tone": [0.72, 0.3, 0.18], "amount": 0.6},
+    {"name": "Thornfield", "land": "pillars", "plants": {"frond": 2, "bell": 0.3, "reedwood": 3, "bulbfruit": 2, "grass": 0.8}, "landmark": "The Thorn Gate", "kind": "horns", "tone": [0.52, 0.2, 0.4], "amount": 0.55},
+    {"name": "Farlight", "land": "dunes", "plants": {"bell": 0.05, "spire": 0.4, "frond": 0.4, "grass": 2, "bulbfruit": 1.5, "reedwood": 0.4}, "landmark": "The Sleeping Beacon", "kind": "beacon", "tone": [0.9, 0.66, 0.26], "amount": 0.5}
   ]
 }

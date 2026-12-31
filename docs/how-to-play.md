@@ -91,6 +91,8 @@ Each region has its own ground color and shape. The camp region, Lantern Reach, 
 | Emberstep | Red steps |
 | Thornfield | Stone pillars, on land and in the sea |
 | Farlight | Gold dunes |
+
+Each region also has its own mix of plants. For example, Glass Shelf has many spires, and The Pale Crown has many fronds.
 The first one, the Old Arch, stands about 500 m from your camp. When you reach a landmark, you get Wayfaring experience.
 The menu page "Creatures" shows how many landmarks you found.
 
