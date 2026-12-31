@@ -8,6 +8,35 @@ const GENERATOR_VERSION := 2
 const DEFAULT_PATH := "user://save.dat"
 
 
+## The save of one world. The home world uses the given file itself.
+static func world_path(base: String, world: String) -> String:
+	if world == Travel.HOME:
+		return base
+	return "%s_%s.%s" % [base.get_basename(), world, base.get_extension()]
+
+
+## The world the player is in.
+static func read_world(base: String) -> String:
+	var file := FileAccess.open(base + ".world", FileAccess.READ)
+	if file == null:
+		return Travel.HOME
+	var world := file.get_as_text().strip_edges()
+	return world if world == Travel.other(Travel.HOME) else Travel.HOME
+
+
+static func write_world(base: String, world: String) -> void:
+	var file := FileAccess.open(base + ".world", FileAccess.WRITE)
+	if file != null:
+		file.store_string(world)
+
+
+## Forget the other worlds, for a new game. The next save replaces the home one.
+static func forget_worlds(base: String) -> void:
+	for path: String in [world_path(base, Travel.other(Travel.HOME)), base + ".world"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+
 static func write(sim: GameSim, view: Dictionary, path: String = DEFAULT_PATH) -> Error:
 	var data := {"version": GENERATOR_VERSION, "seed": sim.planet.seed_value,
 		"state": sim.save_state(), "view": view}

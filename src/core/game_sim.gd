@@ -27,6 +27,8 @@ var skills: Skills
 var hoppers: HopperSim
 var wildlife: Wildlife
 var weather: Weather
+## The id of this world in data/worlds.json.
+var world := Travel.HOME
 ## What a companion can search for.
 const SEEK_KINDS := ["ferrite", "bulbfruit"]
 var study: Study
@@ -53,6 +55,7 @@ var _jumps: int = 0
 func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionary,
 		creature_cfg: Dictionary, flight_cfg: Dictionary) -> void:
 	planet = Planet.new(planet_cfg)
+	world = String(planet_cfg.get("id", Travel.HOME))
 	rules = survival_cfg
 	items = item_cfg
 	skills = Skills.new(GameData.load_json("skills"))
@@ -63,8 +66,15 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	clock = float(planet.config.day_length_s) * float(planet.config.day_fraction) * 0.25
 	ship_pos = planet.surface_point(spawn_dir)
 	# Before anything that asks for a height: the regions shape the land.
-	regions = Regions.new(planet, GameData.load_json("regions"), start_position())
-	story = Story.new(planet, GameData.load_json("story"), start_position())
+	var region_data := GameData.load_json("regions").duplicate(true)
+	var names: Array = planet.config.get("region_names", [])
+	for i in mini(names.size(), region_data.regions.size()):
+		region_data.regions[i].name = names[i]
+	regions = Regions.new(planet, region_data, start_position())
+	var story_data := GameData.load_json("story").duplicate(true)
+	if world != Travel.HOME:
+		story_data.beacons = []
+	story = Story.new(planet, story_data, start_position())
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	creature = CreatureSim.new(planet, creature_cfg, near)
 	for i in int(creature_cfg.pods):
@@ -94,8 +104,11 @@ func _find_elder() -> DVec3:
 	return ship_pos.add(side.scaled(500.0)).normalized()
 
 
-static func create() -> GameSim:
-	return GameSim.new(GameData.load_json("planet"), GameData.load_json("survival"),
+static func create(world := Travel.HOME) -> GameSim:
+	var planet_cfg := GameData.load_json("planet").duplicate(true)
+	planet_cfg.merge(GameData.load_json("worlds").get(world, {}), true)
+	planet_cfg["id"] = world
+	return GameSim.new(planet_cfg, GameData.load_json("survival"),
 		GameData.load_json("items"), GameData.load_json("creature"), GameData.load_json("flight"))
 
 
@@ -684,7 +697,7 @@ func positions(species: String) -> Array:
 		"orrun":
 			return [creature.pos]
 		_:
-			if species == "wild%d" % wildlife.kind:
+			if species == wildlife.id_of(wildlife.kind):
 				return wildlife.herd.map(func(h: Dictionary) -> DVec3: return h.pos)
 	return []
 
@@ -730,13 +743,20 @@ func can_comb(id: int) -> bool:
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
 
 
+## The repaired ship can leave from above the air.
+func can_travel(id: int) -> bool:
+	var p: Dictionary = players[id]
+	return p.in_ship and repaired.size() == items.repairs.size() \
+			and planet.altitude(p.pos) >= float(flight_config.star_map_height_m)
+
+
 ## A young animal of a friendly kind can come with a player.
 func can_adopt(id: int) -> bool:
 	var p: Dictionary = players[id]
 	var here := wildlife.kind
 	return here >= 0 and int(p.companion) != here and not p.in_ship and not p.riding \
-			and Study.friend(p, "wild%d" % here) \
-			and distance_to_species("wild%d" % here, p.pos) <= float(study.data.help_m)
+			and Study.friend(p, wildlife.id_of(here)) \
+			and distance_to_species(wildlife.id_of(here), p.pos) <= float(study.data.help_m)
 
 
 func _adopt(id: int, p: Dictionary) -> bool:
@@ -826,9 +846,9 @@ func _tick_wildlife(dt: float) -> void:
 			continue
 		var friends: Array = []
 		for i in wildlife.species.size():
-			if Study.friend(p, "wild%d" % i):
+			if Study.friend(p, wildlife.id_of(i)):
 				friends.append(i)
-		var here := "wild%d" % wildlife.kind
+		var here := wildlife.id_of(wildlife.kind)
 		people.append({"pos": p.pos, "running": p.sprinting and not p.mounted,
 				"calm": study.watched(p, here) or wildlife.kind in friends, "friends": friends})
 	wildlife.tick(dt, is_night_at(people[0].pos), people)
@@ -1046,6 +1066,10 @@ func objective(id: int) -> String:
 	var built := {}
 	for b in buildings:
 		built[b.kind] = true
+	if world != Travel.HOME:
+		return "You are on %s. To fly home, climb to 2000 m in the Lark and press E." % planet.config.name
+	if p.reached_orbit and repaired.size() == items.repairs.size():
+		return "Fly to the ringed world: climb to 2000 m in the Lark and press E."
 	if p.reached_orbit:
 		return "You reached orbit. Stage 1 is complete."
 	if repaired.size() == items.repairs.size():

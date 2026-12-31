@@ -41,12 +41,18 @@ func _init(p: Planet, d: Dictionary, on: Regions) -> void:
 		})
 
 
-## The journal entries of the kinds, for Study. Keys are "wild0", "wild1", ...
+## The name of a kind in the journal of a player. Each world has its own.
+func id_of(region: int) -> String:
+	var home := String(planet.config.get("id", Travel.HOME)) == Travel.HOME
+	return "wild%d" % region if home else "%s_wild%d" % [planet.config.id, region]
+
+
+## The journal entries of the kinds, for Study.
 func journal() -> Dictionary:
 	var out := {}
 	for i in species.size():
 		var s: Dictionary = species[i]
-		out["wild%d" % i] = {"name": s.name, "about": s.about,
+		out[id_of(i)] = {"name": s.name, "about": s.about,
 				"food": data.temperaments[s.temper].food, "amount": 1,
 				"watched": "It lets you walk near it.", "friend": "It comes to you. Press the use key near one to take a young one with you."}
 	return out

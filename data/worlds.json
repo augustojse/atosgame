@@ -1,0 +1,16 @@
+{
+  "teyra": {},
+  "vesh": {
+    "name": "Vesh", "seed": 88431207, "radius_m": 3200, "gravity": 6.8, "land_bias": 0.1,
+    "continent_height_m": 110, "mountain_height_m": 260, "highland_height_m": 85,
+    "canyon_depth_m": 110, "day_length_s": 1400,
+    "palette": {
+      "sand": [0.36, 0.28, 0.34], "forest": [0.62, 0.22, 0.26], "steppe": [0.82, 0.46, 0.22],
+      "fen": [0.20, 0.22, 0.30], "high": [0.72, 0.60, 0.62], "rock": [0.34, 0.20, 0.24]
+    },
+    "water": {"deep": [0.14, 0.04, 0.20], "shallow": [0.60, 0.36, 0.62]},
+    "sky_tint": [1.25, 0.78, 0.72],
+    "region_names": ["Red Landing", "The Salt Mirror", "Iron Teeth", "Black Fen", "The White Wound",
+        "Cinder Stairs", "Hookwood", "The Long Glow"]
+  }
+}

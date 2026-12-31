@@ -14,6 +14,10 @@ const PAD_LOOK := 2.6
 ## Why the last co-op game ended. It survives the reload of the scene.
 static var lost_message := ""
 static var skip_menu := false
+## Set during a flight to another world: {"world", "bag"}.
+static var arriving: Dictionary = {}
+## The save file of the home world. `save_path` is the file of this world.
+var base_save := ""
 
 var sim: GameSim
 var net := NetSession.new()
@@ -86,7 +90,19 @@ func _ready() -> void:
 	if input_override == null and not args.has("shots") and not args.has("bench") \
 			and not (args.has("join") and lost_message == ""):
 		save_path = SaveGame.DEFAULT_PATH
-	sim = GameSim.create()
+	if save_path != "":
+		base_save = save_path
+	var world := Travel.HOME
+	# Co-op is only on the home world.
+	if base_save != "" and not args.has("new") and not args.has("host") and not args.has("join"):
+		world = SaveGame.read_world(base_save)
+	elif base_save != "" and args.has("new"):
+		SaveGame.forget_worlds(base_save)
+	if not arriving.is_empty():
+		world = arriving.world
+	sim = GameSim.create(world)
+	if base_save != "":
+		save_path = SaveGame.world_path(base_save, world)
 	net.sim = sim
 	net.name = "Net"
 	add_child(net)
@@ -145,9 +161,14 @@ func _ready() -> void:
 	add_child(landmark_view)
 	_setup_loading()
 	_setup_menu()
-	var loaded := not args.has("new") and load_game()
+	var flew := not arriving.is_empty()
+	var loaded := (flew or not args.has("new")) and load_game()
+	if flew:
+		_arrive()
 	menu.has_save = loaded
-	if loaded:
+	if flew:
+		hud.show_message("You are over %s." % sim.planet.config.name)
+	elif loaded:
 		hud.show_message("Game loaded.")
 	else:
 		hud.show_message("The Lark is down on %s. Three systems are broken." % sim.planet.config.name)
@@ -167,8 +188,37 @@ func _ready() -> void:
 			menu.open("start")
 		skip_menu = false
 		_apply_settings()
-	if loaded or settings.values.taught or tool_run:
+	if loaded or flew or settings.values.taught or tool_run:
 		tutorial.step = Tutorial.STEPS.size()
+
+
+## Put the player and the ship over the new world.
+func _arrive() -> void:
+	var id := net.local_id()
+	Travel.arrive(sim, id, arriving.bag)
+	arriving = {}
+	var p: Dictionary = sim.players[id]
+	origin = p.pos.copy()
+	player.origin = origin
+	planet_view.rebase(origin)
+	ground_detail.rebase(origin)
+	player.restore(p, {"heading": sim.spawn_dir.tangent().to_v3(), "pitch": -0.6,
+			"ride": Vector3.ZERO, "mode": "ship"})
+	save_game()
+
+
+## Fly the ship to the other world. The game loads that world.
+func travel() -> void:
+	if net.active:
+		hud.show_message("Travel between worlds works only in solo play for now.")
+		return
+	var to := Travel.other(sim.world)
+	arriving = {"world": to, "bag": Travel.pack(sim, net.local_id())}
+	save_game()
+	if base_save != "":
+		SaveGame.write_world(base_save, to)
+	skip_menu = true
+	get_tree().reload_current_scene.call_deferred()
 
 
 ## Go back to the own game. A client never saves the world of the host.
@@ -275,7 +325,7 @@ func _creature_rows() -> Array:
 	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
 	for species: String in sim.study.data.species:
 		var info: Dictionary = sim.study.data.species[species]
-		if not Study.seen(p, species) and species.begins_with("wild"):
+		if not Study.seen(p, species) and species.contains("wild"):
 			# Eight unknown lines would hide the rest.
 			continue
 		if not Study.seen(p, species):
@@ -296,7 +346,7 @@ func _creature_rows() -> Array:
 					" to its head" if species == "orrun" else ""])
 	var scanned := 0
 	for i in sim.wildlife.species.size():
-		scanned += 1 if Study.seen(p, "wild%d" % i) else 0
+		scanned += 1 if Study.seen(p, sim.wildlife.id_of(i)) else 0
 	rows.append("Wild animals scanned: %d of %d. Each region has its own kind." % [
 			scanned, sim.wildlife.species.size()])
 	return rows
@@ -458,10 +508,18 @@ func _on_menu(command: String, argument: String) -> void:
 		"resume":
 			_close_menu()
 		"new":
-			DirAccess.remove_absolute(save_path)
+			if base_save != "":
+				SaveGame.forget_worlds(base_save)
+				DirAccess.remove_absolute(base_save)
 			save_path = ""
 			skip_menu = true
 			get_tree().reload_current_scene()
+		"host" when sim.world != Travel.HOME:
+			hud.show_message("Fly home to Teyra to play together.")
+			_close_menu()
+		"join" when sim.world != Travel.HOME:
+			hud.show_message("Fly home to Teyra to play together.")
+			_close_menu()
 		"host":
 			var err := net.host()
 			if err != OK:
@@ -761,6 +819,10 @@ func _context(input: PlayerInput) -> void:
 		if sim.planet.altitude(player.upos) <= float(sim.flight_config.exit_max_height_m):
 			prompt = "%s: leave the Lark" % use
 			action = {"type": "leave"}
+		elif sim.can_travel(net.local_id()):
+			var other: Dictionary = GameData.load_json("worlds")[Travel.other(sim.world)]
+			prompt = "%s: fly to %s" % [use, other.get("name", "Teyra")]
+			action = {"type": "travel"}
 	elif player.mode == "ride":
 		var spot := sim.burr_spot(net.local_id())
 		var p_study := sim.study.watched(p, "orrun")
@@ -858,6 +920,8 @@ func _interact(action: Dictionary) -> void:
 			menu.log_words = [beacon.title, beacon.text]
 			menu.open("log")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		"travel":
+			travel()
 		"water":
 			net.request({"type": "fill"})
 			net.request({"type": "drink"})
