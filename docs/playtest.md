@@ -66,6 +66,11 @@ Walk or fly to two or three regions. Claude picked the colors and shapes. Each o
 Make friends with the ridgehoppers and ride one. Speed and jump height are in `data/fauna.json`.
 - Is it too fast or too slow? Do you want to steer it in a different way?
 
+## Wild animals (when you have time)
+
+Look for a herd of 4 animals near the camp and in one other region. Numbers are in `data/wildlife.json`.
+- Do the shapes look good? Do you want more animals at one time?
+
 ## Water (when you have time)
 
 Dive near the camp and gather a sea plant. The air time is in `data/survival.json`.

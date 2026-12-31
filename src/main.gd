@@ -21,6 +21,7 @@ var planet_view := PlanetView.new()
 var creature_view := CreatureView.new()
 var fish_view := FishView.new()
 var hopper_view := HopperView.new()
+var wild_view := WildView.new()
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
 var _herd_told := false
@@ -117,6 +118,8 @@ func _ready() -> void:
 	add_child(fish_view)
 	hopper_view.sim = sim
 	add_child(hopper_view)
+	wild_view.sim = sim
+	add_child(wild_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -249,6 +252,9 @@ func _creature_rows() -> Array:
 	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
 	for species: String in sim.study.data.species:
 		var info: Dictionary = sim.study.data.species[species]
+		if not Study.seen(p, species) and species.begins_with("wild"):
+			# Eight unknown lines would hide the rest.
+			continue
 		if not Study.seen(p, species):
 			rows.append("Unknown creature: aim at it and press %s." % Controls.label("study", pad))
 			if species == "hopper" and herd_place() != "":
@@ -265,6 +271,11 @@ func _creature_rows() -> Array:
 		else:
 			rows.append("   To help it: bring %d %s%s." % [info.amount, info.food,
 					" to its head" if species == "orrun" else ""])
+	var scanned := 0
+	for i in sim.wildlife.species.size():
+		scanned += 1 if Study.seen(p, "wild%d" % i) else 0
+	rows.append("Wild animals scanned: %d of %d. Each region has its own kind." % [
+			scanned, sim.wildlife.species.size()])
 	return rows
 
 
@@ -639,6 +650,7 @@ func _physics_process(dt: float) -> void:
 	creature_view.update(dt, origin, player.upos)
 	fish_view.update(origin, player.upos, sim.clock)
 	hopper_view.update(dt, origin)
+	wild_view.update(dt, origin)
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
 

@@ -1,0 +1,17 @@
+{
+  "herd": 4, "spawn_m": 60, "gone_m": 170, "roam_m": 14, "rest_min_s": 2, "rest_max_s": 8, "flee_s": 3,
+  "plans": {
+    "strider": {"name": "strider", "about": "It walks on long legs and eats from low branches."},
+    "grazer":  {"name": "grazer",  "about": "A round animal on four short legs."},
+    "crawler": {"name": "crawler", "about": "A long animal on six legs. Its back has plates."},
+    "floater": {"name": "floater", "about": "A gas sac that floats above the ground."}
+  },
+  "temperaments": {
+    "shy":     {"about": "It runs from people.",        "walk_speed": 2.0, "run_speed": 7.0, "scare_walk_m": 10, "scare_run_m": 22, "food": "bulbfruit"},
+    "calm":    {"about": "It does not care about you.", "walk_speed": 1.4, "run_speed": 4.0, "scare_walk_m": 2,  "scare_run_m": 8,  "food": "glowsap"},
+    "curious": {"about": "It comes to look at you.",    "walk_speed": 2.2, "run_speed": 6.0, "scare_walk_m": 0,  "scare_run_m": 12, "food": "bulbfruit"}
+  },
+  "size_min": 0.7, "size_max": 2.2,
+  "name_start": ["Am", "Bro", "Cae", "Dru", "Esk", "Fen", "Gol", "Hu", "Ily", "Mor", "Nuu", "Oss", "Pel", "Quo", "Tha", "Vey"],
+  "name_end": ["bar", "dil", "fawn", "gan", "lop", "mite", "nax", "rok", "sel", "tusk", "vane", "wick"]
+}
