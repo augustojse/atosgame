@@ -21,3 +21,26 @@ func test_tall_things_between_the_camera_and_a_rider_are_hidden() -> void:
 	check(plate.visible, "it comes back")
 	view.queue_free()
 	await frames(1)
+
+
+func test_the_camera_stops_in_front_of_a_trunk() -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1 | PlanetView.TRUNK_LAYER
+	var shape := CylinderShape3D.new()
+	shape.radius = 1.0
+	shape.height = 20.0
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	body.position = Vector3(500, 0, 4)
+	tree.root.add_child(body)
+	for i in 2:
+		await tree.physics_frame
+	var space := body.get_world_3d().direct_space_state
+	var target := Vector3(500, 1.6, 0)
+	var near := Player.before_trunk(space, target, Vector3(500, 1.6, 6))
+	check(near.z > 1.0 and near.z < 3.0, "the camera is in front of the trunk, z = %f" % near.z)
+	var clear := Vector3(505, 1.6, 6)
+	check_eq(Player.before_trunk(space, Vector3(505, 1.6, 0), clear), clear, "no trunk, no change")
+	body.queue_free()
+	await frames(1)
