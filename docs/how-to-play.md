@@ -74,6 +74,19 @@ You get experience (XP) from the things that you do. Every 2 levels give 1 talen
 
 To get your points back, go to the ship and choose "Learn again". The same action again and again gives less XP.
 
+## Task for 2 players: the thorn burr
+
+A red thorn burr grows near the tail of the Orrun. You do not need it for the ship.
+
+1. Both players climb onto the Orrun.
+2. One player stands at the glowing moss near the head. Hold E.
+3. The other player stands at the burr, with a cutter. Hold E.
+4. Keep E down for 15 seconds together.
+
+Each player gets 3 skyseeds and Wayfaring experience. The burr grows again after one day.
+
+Warning: if one player cuts alone, the Orrun starts to shake.
+
 ## Co-op for up to 4 players (early)
 1. On the first computer, choose "Host co-op" in the menu.
 2. On each other computer, choose "Join co-op", type the address of the host, then press "Join".

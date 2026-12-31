@@ -24,6 +24,10 @@ var harvested: Dictionary = {}
 ## Snap pieces of the bases.
 var building: Building
 var skills: Skills
+## The thorn burr on the Orrun. It takes two players: one cuts, one calms.
+var burr_progress := 0.0
+## The clock time when a burr has grown again.
+var burr_ready := 0.0
 var buildings: Array[Dictionary] = []
 var repaired: Dictionary = {}
 var pods_ready: Array[float] = []
@@ -109,7 +113,7 @@ func add_player(id: int) -> Dictionary:
 		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
-		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0,
+		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false,
 	}
 	return players[id]
 
@@ -163,7 +167,7 @@ func _parked(p: Dictionary) -> Dictionary:
 	out.pos = p.pos.copy()
 	if p.in_ship or p.riding or p.climbing:
 		out.pos = planet.surface_point(p.pos.normalized(), 0.3)
-	for key in ["in_ship", "riding", "climbing", "gliding", "sprinting"]:
+	for key in ["in_ship", "riding", "climbing", "gliding", "sprinting", "working"]:
 		out[key] = false
 	return out
 
@@ -204,7 +208,7 @@ func load_state(state: Dictionary) -> void:
 
 ## Movement is owned by the player's own computer; the sim records it.
 func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding: bool,
-		face := Vector3.FORWARD, gliding := false) -> void:
+		face := Vector3.FORWARD, gliding := false, working := false) -> void:
 	if not players.has(id):
 		return
 	var p: Dictionary = players[id]
@@ -221,6 +225,7 @@ func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding:
 	p.riding = riding
 	p.face = face
 	p.gliding = gliding
+	p.working = working and riding
 	if p.in_ship:
 		ship_pos = pos.copy()
 
@@ -619,11 +624,63 @@ func tick(dt: float) -> void:
 	for id in players:
 		if players[id].riding and players[id].sprinting:
 			sprinting += 1
+	_tick_burr(dt)
 	creature.tick(dt, is_night_at(creature.pos), sprinting, _jumps)
 	_jumps = 0
 	_tick_fauna(dt)
 	for id in players:
 		_tick_player(id, players[id], dt)
+
+
+func has_burr() -> bool:
+	return clock >= burr_ready
+
+
+## Which job a rider stands at: "cut", "calm" or "".
+func burr_spot(id: int) -> String:
+	var p: Dictionary = players[id]
+	if not p.riding or not has_burr():
+		return ""
+	var task: Dictionary = creature_config.task
+	var at := creature.to_local(p.pos)
+	for spot in ["cut", "calm"]:
+		if Vector2(at.x, at.z - float(task[spot + "_z"])).length() <= float(task.spot_m):
+			return spot
+	return ""
+
+
+func _tick_burr(dt: float) -> void:
+	var task: Dictionary = creature_config.task
+	var cutters: Array = []
+	var calmers: Array = []
+	for id in players:
+		if not players[id].working:
+			continue
+		var spot := burr_spot(id)
+		if spot == "cut" and count(id, "cutter") > 0:
+			cutters.append(id)
+		elif spot == "calm":
+			calmers.append(id)
+	if cutters.is_empty() or calmers.is_empty():
+		burr_progress = maxf(0.0, burr_progress - dt)
+		# Nobody calms it, so the cut hurts and the Orrun shakes soon.
+		if not cutters.is_empty() and creature.shake_left == 0.0:
+			creature.stress = minf(100.0, creature.stress + float(task.cut_stress_per_s) * dt)
+		return
+	# A calm head keeps the whole beast calm.
+	creature.stress = 0.0
+	burr_progress += dt
+	if burr_progress < float(task.seconds):
+		return
+	burr_progress = 0.0
+	burr_ready = clock + float(planet.config.day_length_s)
+	for id in cutters + calmers:
+		var p: Dictionary = players[id]
+		p.inventory["skyseed"] = mini(stack(p), count(id, "skyseed") + int(task.skyseeds))
+		var level := skills.gain(p, "wayfaring", int(task.xp), "burr", clock)
+		event.emit(id, "The %s is free of the burr. It drops %d skyseeds for you.%s" % [
+				creature_config.name, int(task.skyseeds),
+				" Wayfaring level %d." % level if level > 0 else ""])
 
 
 func _tick_player(id: int, p: Dictionary, dt: float) -> void:
@@ -725,7 +782,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	var dropped: Array = []
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
-	return {"building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
@@ -736,12 +793,13 @@ func motion_snapshot() -> Dictionary:
 	for id in players:
 		var p: Dictionary = players[id]
 		where[id] = [p.pos.to_array(), p.face, p.gliding, p.climbing, p.riding]
-	return {"clock": clock, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
+	return {"clock": clock, "burr": burr_progress, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
 		"players": where}
 
 
 func apply_motion(s: Dictionary, own_id: int) -> void:
 	clock = s.clock
+	burr_progress = s.burr
 	for id in s.players:
 		if id != own_id and players.has(id):
 			var m: Array = s.players[id]
@@ -761,17 +819,20 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "token", "number"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "token", "number"]:
 			if not p.has(key):
-				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0,
+				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false,
 						"token": "", "number": id if id <= 4 else 2}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
-			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding"]:
+			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]
 		next[id] = p
 	players = next
 	harvested = s.harvested.duplicate()
 	building.apply(s.get("building", {}))
+	var burr: Array = s.get("burr", [0.0, 0.0])
+	burr_progress = burr[0]
+	burr_ready = burr[1]
 	buildings.clear()
 	for b in s.buildings:
 		buildings.append({"kind": b[0], "pos": DVec3.from_array(b[1])})

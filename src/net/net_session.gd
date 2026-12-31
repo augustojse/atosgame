@@ -29,6 +29,8 @@ func host(port: int = PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	if not sim.event.is_connected(_forward_message):
+		sim.event.connect(_forward_message)
 	active = true
 	return OK
 
@@ -126,7 +128,7 @@ func _process(dt: float) -> void:
 	elif sim.players.has(local_id()):
 		var p: Dictionary = sim.players[local_id()]
 		_server_motion.rpc_id(1, p.pos.to_array(), p.sprinting, p.climbing, p.riding, p.face,
-				p.gliding, p.warps)
+				p.gliding, p.warps, p.working)
 
 
 func _connected() -> bool:
@@ -149,14 +151,25 @@ func _server_action(action: Dictionary) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _server_motion(pos: PackedFloat64Array, sprinting: bool, climbing: bool, riding: bool,
-		face: Vector3, gliding: bool, warps: int) -> void:
+		face: Vector3, gliding: bool, warps: int, working: bool) -> void:
 	if not multiplayer.is_server() or pos.size() != 3:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	# A place sent before the client heard that it was moved would move it back.
 	if sim.players.has(id) and warps == sim.players[id].warps:
 		sim.report_motion(id, DVec3.from_array(pos),
-				sprinting, climbing, riding, face, gliding)
+				sprinting, climbing, riding, face, gliding, working)
+
+
+## The host runs the game, so it must send each player their messages.
+func _forward_message(id: int, text: String) -> void:
+	if active and multiplayer.is_server() and id in multiplayer.get_peers():
+		_client_message.rpc_id(id, text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _client_message(text: String) -> void:
+	sim.event.emit(local_id(), text)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
