@@ -285,8 +285,38 @@ func _apply_settings() -> void:
 		return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.values.fullscreen \
 			else DisplayServer.WINDOW_MODE_WINDOWED
-	if DisplayServer.window_get_mode() != want:
+	var mode := DisplayServer.window_get_mode()
+	# A window that the player made large stays large.
+	if mode == DisplayServer.WINDOW_MODE_MAXIMIZED and not settings.values.fullscreen:
+		return
+	if mode != want:
 		DisplayServer.window_set_mode(want)
+	if want == DisplayServer.WINDOW_MODE_WINDOWED:
+		_keep_window_on_screen()
+
+
+## A window that is larger than the screen hides the text at its right and
+## bottom edges.
+func _keep_window_on_screen() -> void:
+	var screen := DisplayServer.window_get_current_screen()
+	var usable := DisplayServer.screen_get_usable_rect(screen)
+	var size := DisplayServer.window_get_size()
+	var frame := DisplayServer.window_get_size_with_decorations() - size
+	print("Window %s, frame %s, usable screen %s, scale %.2f" % [size, frame, usable,
+			DisplayServer.screen_get_scale(screen)])
+	var room := usable.size - frame
+	if room.x <= 0 or room.y <= 0 or (size.x <= room.x and size.y <= room.y):
+		return
+	var fit := fitted(size, room)
+	DisplayServer.window_set_size(fit)
+	DisplayServer.window_set_position(usable.position + (room - fit) / 2
+			+ Vector2i(0, maxi(0, frame.y)))
+
+
+## The largest size with the shape of `size` that fits in `room`.
+static func fitted(size: Vector2i, room: Vector2i) -> Vector2i:
+	var factor := minf(1.0, minf(float(room.x) / size.x, float(room.y) / size.y))
+	return Vector2i(floori(size.x * factor), floori(size.y * factor))
 
 
 func _open_menu() -> void:
