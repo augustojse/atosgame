@@ -78,7 +78,9 @@ To get your points back, go to the ship and choose "Learn again". The same actio
 
 ## Study the creatures
 
-There are three creatures: the ridgehopper (steppe, near your camp), the skitter (fen, at night) and the Orrun.
+There are three creatures: the ridgehopper (the yellow steppe, 75 to 150 m from your camp), the skitter (fen, at night) and the Orrun.
+
+To find the ridgehoppers, open the menu page "Creatures". It gives the distance and the direction.
 
 1. Look at a creature from 45 m or less. Press T.
 2. Stay within 30 m for 30 seconds. Do not run.

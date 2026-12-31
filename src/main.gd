@@ -23,6 +23,7 @@ var planet_view := PlanetView.new()
 var creature_view := CreatureView.new()
 var hopper_view := HopperView.new()
 var _slow_watch := SlowWatch.new()
+var _herd_told := false
 var ground_detail := GroundDetail.new()
 var player := Player.new()
 var ship_view := ShipView.new()
@@ -199,6 +200,31 @@ func _skill_rows() -> Array:
 	return rows
 
 
+## Where the herd is from here, such as "90 m to your left". Empty without one.
+func herd_place() -> String:
+	if sim.hoppers.herd.is_empty():
+		return ""
+	var to: Vector3 = sim.hoppers.herd[0].pos.sub(player.upos).to_v3()
+	var up := player.up_vector()
+	var flat := (to - up * to.dot(up)).normalized()
+	var ahead := flat.dot(player.heading)
+	var side := flat.dot(player.heading.cross(up))
+	var where := "to your right" if side > 0.0 else "to your left"
+	if absf(ahead) > absf(side):
+		where = "ahead of you" if ahead > 0.0 else "behind you"
+	return "%d m %s" % [int(to.length() / 5.0) * 5, where]
+
+
+## Tell a new player once where the herd is.
+func _point_to_herd() -> void:
+	if _herd_told or menu.is_open() or player.mode != "walk" or Engine.get_physics_frames() < 600 \
+			or not sim.players.has(net.local_id()) or Study.seen(sim.players[net.local_id()], "hopper") \
+			or sim.distance_to_species("hopper", player.upos) > 140.0:
+		return
+	_herd_told = true
+	hud.show_message("A herd grazes on the yellow ground, %s." % herd_place())
+
+
 ## The lines of the creature journal in the menu.
 func _creature_rows() -> Array:
 	var p: Dictionary = sim.players[net.local_id()]
@@ -207,6 +233,8 @@ func _creature_rows() -> Array:
 		var info: Dictionary = sim.study.data.species[species]
 		if not Study.seen(p, species):
 			rows.append("Unknown creature: aim at it and press %s." % Controls.label("study", pad))
+			if species == "hopper" and herd_place() != "":
+				rows.append("   A herd grazes on the yellow ground, %s." % herd_place())
 			continue
 		rows.append("%s. %s" % [info.name, info.about])
 		if not sim.study.watched(p, species):
@@ -453,6 +481,7 @@ func _physics_process(dt: float) -> void:
 		_rebase(player.upos.copy())
 	creature_view.update(dt, origin, player.upos)
 	hopper_view.update(dt, origin)
+	_point_to_herd()
 	FrameLog.time("physics ms", mark)
 
 

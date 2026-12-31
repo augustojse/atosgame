@@ -95,3 +95,14 @@ func test_a_loaded_herd_grazes_on() -> void:
 		loaded.tick(0.2)
 	check_eq(loaded.hoppers.herd.size(), 5, "herd")
 	check(loaded.hoppers.home != null, "home")
+
+
+func test_a_new_player_finds_the_herd_near_the_camp() -> void:
+	var sim := _sim()
+	var camp := sim.start_position()
+	sim.players[1].pos = camp.copy()
+	sim.tick(0.1)
+	check_eq(sim.hoppers.herd.size(), 5, "herd at the start")
+	var d: float = sim.hoppers.home.distance_to(camp)
+	check(d < 160.0, "%.0f m from the camp" % d)
+	check_eq(sim.planet.biome(sim.hoppers.home.normalized()), "steppe", "on yellow ground")

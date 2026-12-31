@@ -411,6 +411,9 @@ func update_camera() -> void:
 		pos = sim.planet.surface_point(u.normalized(), 0.6).sub(origin).to_v3()
 	camera.global_position = pos
 	camera.look_at(pos + look, up)
+	# The head and the body of a rider must stay in view.
+	var body := upos.sub(origin).to_v3()
+	creature_view.clear_view(pos, [body + up * 0.6, body + up * 1.6] if mode == "ride" else [])
 
 
 ## Ship orientation for drawing: nose along the flight direction.
