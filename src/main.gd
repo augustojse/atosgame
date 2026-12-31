@@ -55,6 +55,7 @@ var save_path := ""
 var _autosave := 0.0
 var _elder := Node3D.new()
 var _packs: Array[Node3D] = []
+var _surveys: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
 var _loading: Label
@@ -175,6 +176,7 @@ func _setup_menu() -> void:
 	menu.buildings = sim.items.buildings
 	menu.pieces = sim.building.data.pieces
 	menu.inventory_rows = _inventory_rows
+	menu.task_rows = _task_rows
 	menu.chosen.connect(_on_menu)
 	menu.setting_changed.connect(func(key: String, value: Variant) -> void:
 		settings.put(key, value)
@@ -309,6 +311,31 @@ func _update_inventory_page() -> void:
 	var rows := _inventory_rows()
 	if rows != menu.shown_rows:
 		menu.refresh_inventory()
+
+
+## The lines of the task page. They come from the state of the game, so there is
+## nothing more to save.
+func _task_rows() -> Array:
+	var id := net.local_id()
+	var p: Dictionary = sim.players[id]
+	var rows: Array = ["Now: %s" % sim.objective(id), ""]
+	var next := sim.story.next_unread(p)
+	rows.append("The survey beacons: %d of %d read." % [p.logs.size(), sim.story.places.size()])
+	if next >= 0:
+		rows.append("   Next: a gold light, %s." % place_from_here(sim.story.places[next]))
+	for i in sim.story.places.size():
+		if p.logs.has(i) or p.logs.has(float(i)):
+			var beacon: Dictionary = sim.story.data.beacons[i]
+			rows.append("")
+			rows.append(beacon.title)
+			rows.append(beacon.text)
+	rows.append("")
+	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
+	var friends := 0
+	for species: String in sim.study.data.species:
+		friends += 1 if Study.friend(p, species) else 0
+	rows.append("Creature friends: %d of %d." % [friends, sim.study.data.species.size()])
+	return rows
 
 
 ## The unknown species that the camera looks at, or "".
@@ -710,7 +737,11 @@ func _context(input: PlayerInput) -> void:
 		var help := sim.helpable(net.local_id())
 		var push_range := float(sim.skitters.config.push_range_m) \
 				* (2.0 if sim.study.watched(p, "skitter") else 1.0)
-		if p.mounted:
+		var survey := sim.story.near(player.upos)
+		if survey >= 0 and not p.mounted:
+			prompt = "%s: read the survey beacon" % use
+			action = {"type": "read", "beacon": survey}
+		elif p.mounted:
 			prompt = "%s: get off" % use
 			action = {"type": "dismount"}
 		elif creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
@@ -769,6 +800,12 @@ func _interact(action: Dictionary) -> void:
 				net.request({"type": "repair", "part": part})
 			if sim.repaired.size() < sim.items.repairs.size():
 				hud.show_message("The inventory shows what the Lark needs.")
+		"read":
+			net.request(action)
+			var beacon: Dictionary = sim.story.data.beacons[action.beacon]
+			menu.log_words = [beacon.title, beacon.text]
+			menu.open("log")
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		"water":
 			net.request({"type": "fill"})
 			net.request({"type": "drink"})
@@ -943,6 +980,9 @@ func _standing(pos: DVec3) -> Transform3D:
 
 
 func _update_landmarks() -> void:
+	_match_count(_surveys, sim.story.places.size(), _make_survey)
+	for i in _surveys.size():
+		_surveys[i].transform = _standing(sim.story.places[i])
 	_elder.transform = _standing(sim.planet.surface_point(sim.elder_dir))
 	landmark_view.update(origin, player.upos)
 	_match_count(_packs, sim.packs.size(), _make_pack)
@@ -1065,6 +1105,18 @@ func _update_buildings() -> void:
 			_buildings.append(node)
 	for i in _buildings.size():
 		_buildings[i].transform = _standing(sim.buildings[i].pos)
+
+
+## An old stone with a gold light above it.
+func _make_survey() -> Node3D:
+	var node := Node3D.new()
+	var m := LowPoly.new()
+	var stone := Color(0.36, 0.34, 0.42)
+	m.tube(Vector3(0, -0.3, 0), Vector3(0, 3.2, 0), 0.7, 0.25, 4, stone)
+	m.blob(Vector3(0, 3.8, 0), Vector3(0.4, 0.55, 0.4), Color(1.0, 0.82, 0.35, 0.0), 6, 3)
+	m.tube(Vector3(0, 4.3, 0), Vector3(0, 60.0, 0), 0.18, 0.04, 5, Color(0.95, 0.72, 0.25, 0.0))
+	m.instance(LowPoly.material(2.0), node)
+	return node
 
 
 func _make_building(kind: String) -> Node3D:

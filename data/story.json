@@ -1,0 +1,11 @@
+{
+  "read_m": 5,
+  "beacons": [
+    {"dist_m": 320, "turn": 0.9, "title": "Survey log 1: the planters",
+      "text": "Someone planted these gardens. Somebody chose the place of each bell tree.\nWe mark the first site and go on to the next beacon."},
+    {"dist_m": 700, "turn": 3.0, "title": "Survey log 2: the walkers",
+      "text": "The walkers carry seed beds on their backs.\nThe builders did not ride them to travel. They rode them to keep the gardens alive."},
+    {"dist_m": 1100, "turn": 5.1, "title": "Survey log 3: the Long Garden",
+      "text": "The gardens cross many worlds. The builders named the chain the Long Garden.\nSeeds that can lift a ship grow only on a walker.\nWe leave now. If you read this, look after the garden."}
+  ]
+}

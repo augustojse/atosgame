@@ -98,7 +98,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [ ] **A10. Playtest the whole loop** from crash to orbit. **Person.**
 - [ ] **B4.** The other four skill disciplines, after playtest notes on the first two.
 - [x] **U1. A ride** (Pathfinder): ride a ridgehopper. Base parts that suit long trips. _Done (thread "Build first playable planet", 2026-12-31): ride, tent and beacon._ **Person** check of both.
-- [ ] **U2. Story and tasks** (Atlas Rises): the three beacons tell the first chapter. A small task board. _Taken by the thread "Build first playable planet", 2026-12-31. Scheduled runs: do not start it._
+- [x] **U2. Story and tasks** (Atlas Rises): the three beacons tell the first chapter. A small task board. _Done (thread "Build first playable planet", 2026-12-31)._ **Person** check of the words.
 - [ ] **U3. Water** (The Abyss): swim, dive, underwater plants and creatures.
 - [ ] **U4. Creature generator** (Visions, Origins): body plans, sizes, colors and behaviours from data. Was C3.
 - [ ] **U5. Companions** (Companions): tame a small creature that helps to find ore or food.

@@ -27,6 +27,7 @@ var skills: Skills
 var hoppers: HopperSim
 var study: Study
 var regions: Regions
+var story: Story
 ## Player id -> the clock time when they can comb a hopper again.
 var combed: Dictionary = {}
 ## The thorn burr on the Orrun. It takes two players: one cuts, one calms.
@@ -59,6 +60,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	ship_pos = planet.surface_point(spawn_dir)
 	# Before anything that asks for a height: the regions shape the land.
 	regions = Regions.new(planet, GameData.load_json("regions"), start_position())
+	story = Story.new(planet, GameData.load_json("story"), start_position())
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	creature = CreatureSim.new(planet, creature_cfg, near)
 	for i in int(creature_cfg.pods):
@@ -120,7 +122,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false,
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [],
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -403,6 +405,8 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _mount(id, p)
 		"dismount":
 			return _dismount(p)
+		"read":
+			return _read(id, p, int(action.get("beacon", -1)))
 		"return_to_ship":
 			_dismount(p)
 			p.pos = start_position()
@@ -689,6 +693,16 @@ func can_comb(id: int) -> bool:
 	var p: Dictionary = players[id]
 	return Study.friend(p, "hopper") and float(combed.get(id, 0.0)) <= clock \
 			and hoppers.nearest(p.pos, float(study.data.help_m)) >= 0
+
+
+func _read(id: int, p: Dictionary, beacon: int) -> bool:
+	if beacon < 0 or beacon >= story.places.size() \
+			or p.pos.distance_to(story.places[beacon]) > float(story.data.read_m):
+		return false
+	if not p.logs.has(beacon) and not p.logs.has(float(beacon)):
+		p.logs.append(beacon)
+		event.emit(id, "%s. It is in your tasks now." % story.data.beacons[beacon].title)
+	return true
 
 
 ## A friend of the herd can ride an animal of it.
@@ -1012,10 +1026,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": []}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]
