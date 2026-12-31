@@ -101,6 +101,13 @@ The build menu (B) has two camp items for trips.
 
 A ride takes no stamina. The animal does not swim, so deep water puts you on foot.
 
+## Wild animals
+
+- Each of the 8 regions has its own kind of animal. The name, the body, the size, the colors and the temper come from the world seed.
+- A shy animal runs from you. A calm animal does not care. A curious animal comes to look at you.
+- Look at an animal and press T to scan it. Stay near it to learn it. Then give it food with E.
+- The menu page "Creatures" shows how many kinds you scanned.
+
 ## Water
 
 1. Swim into deep water.

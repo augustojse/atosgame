@@ -25,6 +25,7 @@ var harvested: Dictionary = {}
 var building: Building
 var skills: Skills
 var hoppers: HopperSim
+var wildlife: Wildlife
 var study: Study
 var regions: Regions
 var story: Story
@@ -69,6 +70,9 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
 	study = Study.new(GameData.load_json("study"))
 	hoppers.set_camp(start_position())
+	wildlife = Wildlife.new(planet, GameData.load_json("wildlife"), regions)
+	study.data = study.data.duplicate(true)
+	study.data.species.merge(wildlife.journal())
 	elder_dir = _find_elder()
 
 
@@ -654,6 +658,9 @@ func positions(species: String) -> Array:
 			return skitters.pack.map(func(s: Dictionary) -> DVec3: return s.pos)
 		"orrun":
 			return [creature.pos]
+		_:
+			if species == "wild%d" % wildlife.kind:
+				return wildlife.herd.map(func(h: Dictionary) -> DVec3: return h.pos)
 	return []
 
 
@@ -670,6 +677,9 @@ func distance_to_species(species: String, from: DVec3) -> float:
 		"orrun":
 			# From the side of the body, not from its middle.
 			best = maxf(0.0, creature.pos.distance_to(from) - float(creature_config.length_m) * 0.5)
+		_:
+			for at: DVec3 in positions(species):
+				best = minf(best, at.distance_to(from))
 	return best
 
 
@@ -763,6 +773,23 @@ func _comb(id: int, p: Dictionary) -> bool:
 	return true
 
 
+## The wild animals have their own list of who they fear.
+func _tick_wildlife(dt: float) -> void:
+	var people: Array = []
+	for id in players:
+		var p: Dictionary = players[id]
+		if p.in_ship:
+			continue
+		var friends: Array = []
+		for i in wildlife.species.size():
+			if Study.friend(p, "wild%d" % i):
+				friends.append(i)
+		var here := "wild%d" % wildlife.kind
+		people.append({"pos": p.pos, "running": p.sprinting and not p.mounted,
+				"calm": study.watched(p, here) or wildlife.kind in friends, "friends": friends})
+	wildlife.tick(dt, is_night_at(people[0].pos), people)
+
+
 func _tick_study(dt: float) -> void:
 	for id in players:
 		var p: Dictionary = players[id]
@@ -784,6 +811,7 @@ func _tick_fauna(dt: float) -> void:
 					"calm": study.watched(p, "hopper")})
 	if not people.is_empty():
 		hoppers.tick(dt, is_night_at(people[0].pos), people)
+		_tick_wildlife(dt)
 	_tick_study(dt)
 	var targets := {}
 	for id in players:
@@ -1006,7 +1034,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	var dropped: Array = []
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
-	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
@@ -1018,7 +1046,7 @@ func motion_snapshot() -> Dictionary:
 		var p: Dictionary = players[id]
 		where[id] = [p.pos.to_array(), p.face, p.gliding, p.climbing, p.riding]
 	return {"clock": clock, "burr": burr_progress, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
-			"hoppers": hoppers.snapshot(),
+			"hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(),
 		"players": where}
 
 
@@ -1036,6 +1064,7 @@ func apply_motion(s: Dictionary, own_id: int) -> void:
 	creature.apply_snapshot(s.creature, is_night_at(creature.pos))
 	skitters.apply_snapshot(s.skitters)
 	hoppers.apply_snapshot(s.hoppers)
+	wildlife.apply_herd(s.wildlife)
 
 
 ## Apply the host's state on a client. The client keeps its own motion.
@@ -1073,6 +1102,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 		packs.append({"pos": DVec3.from_array(d[0]), "inventory": d[1].duplicate()})
 	skitters.apply_snapshot(s.skitters)
 	hoppers.apply_snapshot(s.get("hoppers", []))
+	wildlife.apply_herd(s.get("wildlife", []))
 	combed = {}
 	var saved: Dictionary = s.get("combed", {})
 	for key in saved:
