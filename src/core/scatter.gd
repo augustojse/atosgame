@@ -40,7 +40,7 @@ static func cell_items(planet: Planet, cell: Vector4i) -> Array[Dictionary]:
 		var h := planet.height(d)
 		if h < 0.8:
 			continue
-		var kind := _pick(mixes[planet.biome(d, h)], roll, giant)
+		var kind := _pick(mixes[planet.biome(d)], roll, giant)
 		if kind == "":
 			continue
 		out.append({

@@ -68,6 +68,23 @@ func spawn(pos: DVec3, face: DVec3) -> void:
 	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
 
 
+## Put the player back where a save left them, also on the Orrun or in the ship.
+func restore(p: Dictionary, view: Dictionary) -> void:
+	_deaths = p.deaths
+	spawn(p.pos, sim.ship_pos)
+	heading = view.heading
+	pitch = view.pitch
+	ride_local = view.ride
+	if p.in_ship:
+		mode = "ship"
+		ship_velocity = Vector3.ZERO
+	elif view.mode == "ride" or view.mode == "climb":
+		mode = "ride"
+		ride_local.y = sim.creature.deck_height(ride_local.x, ride_local.z)
+		upos = sim.creature.to_universe(ride_local)
+		position = upos.sub(origin).to_v3() + up_vector() * HALF_HEIGHT
+
+
 func state() -> Dictionary:
 	return sim.players[net.local_id()]
 

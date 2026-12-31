@@ -1,6 +1,6 @@
 extends Node3D
 ## Wires the game logic to the views, handles input, the floating origin and
-## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench.
+## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench, --new.
 
 const REBASE_DISTANCE := 500.0
 const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
@@ -24,11 +24,17 @@ var _sky := ShaderMaterial.new()
 var _mouse := Vector2.ZERO
 var _pressed := {}
 var _buildings: Array[Node3D] = []
+## Empty when this run must not touch the player's save (tests and tools).
+var save_path := ""
+var _autosave := 0.0
 
 
 func _ready() -> void:
 	var args := _user_args()
 	_setup_input()
+	if input_override == null and not args.has("shots") and not args.has("bench") \
+			and not args.has("join"):
+		save_path = SaveGame.DEFAULT_PATH
 	sim = GameSim.create()
 	net.sim = sim
 	net.name = "Net"
@@ -60,7 +66,10 @@ func _ready() -> void:
 	add_child(player)
 	player.spawn(sim.start_position(), sim.ship_pos)
 	add_child(hud)
-	hud.show_message("The Lark is down on %s. Three systems are broken." % sim.planet.config.name)
+	if not args.has("new") and load_game():
+		hud.show_message("Game loaded.")
+	else:
+		hud.show_message("The Lark is down on %s. Three systems are broken." % sim.planet.config.name)
 	if args.has("shots"):
 		var tour: Node = load("res://tools/tour.gd").new()
 		tour.out_dir = args.shots
@@ -69,6 +78,39 @@ func _ready() -> void:
 		add_child(load("res://tools/bench.gd").new())
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func save_game() -> void:
+	if save_path == "":
+		return
+	var view := {"mode": player.mode, "ride": player.ride_local, "heading": player.heading,
+		"pitch": player.pitch}
+	var err := SaveGame.write(sim, view, save_path)
+	if err != OK:
+		hud.show_message("Save failed: %s" % error_string(err))
+
+
+func load_game() -> bool:
+	if save_path == "":
+		return false
+	var data := SaveGame.read(sim, save_path)
+	if data.is_empty():
+		return false
+	SaveGame.apply(sim, data)
+	var id := net.local_id()
+	if not sim.players.has(id):
+		return false
+	var p: Dictionary = sim.players[id]
+	origin = p.pos.copy()
+	player.origin = origin
+	planet_view.rebase(origin)
+	player.restore(p, data.view)
+	return true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
 
 
 func _user_args() -> Dictionary:
@@ -84,7 +126,7 @@ func _setup_input() -> void:
 		"left": KEY_A, "right": KEY_D, "forward": KEY_W, "back": KEY_S, "jump": KEY_SPACE,
 		"down": KEY_CTRL, "sprint": KEY_SHIFT, "use": KEY_E, "drink": KEY_Q, "eat": KEY_F,
 		"fill": KEY_C, "repair": KEY_R, "camera": KEY_V, "help": KEY_H, "mouse": KEY_ESCAPE,
-		"debug_repair": KEY_F9,
+		"debug_repair": KEY_F9, "save": KEY_F5,
 		"craft_0": KEY_1, "craft_1": KEY_2, "craft_2": KEY_3, "craft_3": KEY_4, "craft_4": KEY_5,
 		"build_0": KEY_F1, "build_1": KEY_F2, "build_2": KEY_F3, "build_3": KEY_F4,
 	}
@@ -151,6 +193,10 @@ func _physics_process(dt: float) -> void:
 		sim.tick(dt)
 	_context(input)
 	_hotkeys()
+	_autosave += dt
+	if _autosave > 30.0:
+		_autosave = 0.0
+		save_game()
 	if player.position.length() > REBASE_DISTANCE:
 		_rebase(player.upos.copy())
 	creature_view.update(dt, origin, player.upos)
@@ -232,6 +278,9 @@ func _hotkeys() -> void:
 	for i in BUILD_KEYS.size():
 		if _just("build_%d" % i):
 			net.request({"type": "build", "kind": BUILD_KEYS[i]})
+	if _just("save"):
+		save_game()
+		hud.show_message("Saved.")
 	if _just("camera"):
 		player.first_person = not player.first_person
 	if _just("help"):

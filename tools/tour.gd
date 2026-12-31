@@ -112,6 +112,6 @@ func _find_biome(biome: String) -> DVec3:
 		for i in 24:
 			var d := _near(sim.ship_pos, ring * 80.0, TAU * i / 24.0)
 			var h := sim.planet.height(d)
-			if h > 1.5 and sim.planet.biome(d, h) == biome:
+			if h > 1.5 and sim.planet.biome(d) == biome:
 				return d
 	return null

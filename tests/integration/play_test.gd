@@ -100,3 +100,23 @@ func test_closing_while_chunks_build_does_not_hang() -> void:
 	check(not game.planet_view.is_settled(), "chunks are still building")
 	game.queue_free()
 	await frames(2)
+
+
+func test_a_save_made_on_the_orrun_loads_on_the_orrun() -> void:
+	var path := "user://test_ride.dat"
+	var game := await _start()
+	game.player.mode = "ride"
+	game.player.ride_local = Vector3(2.0, 0.0, 6.0)
+	await frames(10)
+	game.save_path = path
+	game.save_game()
+	var saved: Vector3 = game.player.ride_local
+	await _end(game)
+	var again := await _start()
+	again.save_path = path
+	check(again.load_game(), "load")
+	await frames(30)
+	check_eq(again.player.mode, "ride", "still riding")
+	check(again.player.ride_local.distance_to(saved) < 0.05, "same place on the back")
+	await _end(again)
+	DirAccess.remove_absolute(path)

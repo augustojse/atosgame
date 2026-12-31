@@ -14,6 +14,12 @@
   "detail_wavelength_m": 28,
   "detail_height_m": 0.9,
   "highland_height_m": 70,
+  "ridge_wavelength_m": 130,
+  "ridge_height_m": 13,
+  "terrace_step_m": 18,
+  "canyon_length_m": 900,
+  "canyon_width_m": 130,
+  "canyon_depth_m": 85,
   "day_length_s": 1800,
   "day_fraction": 0.667,
   "terrain": {"finest_chunk_m": 50, "grid": 24, "split_factor": 1.8, "collision_range_m": 90}

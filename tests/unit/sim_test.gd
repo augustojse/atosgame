@@ -133,3 +133,34 @@ func test_snapshot_copies_state_to_a_client() -> void:
 	check_eq(client.count(1, "stone"), 7, "inventory")
 	check_eq(client.repaired.size(), 3, "repairs")
 	check(client.creature.pos.distance_to(host.creature.pos) < 0.001, "creature")
+
+
+func test_save_and_load_keep_player_changes() -> void:
+	var path := "user://test_save.dat"
+	var sim := _game()
+	_give(sim, {"stone": 9})
+	sim.buildings.append({"kind": "campfire", "pos": sim.players[1].pos.copy()})
+	sim.harvested["x"] = 99999.0
+	sim.submit(1, {"type": "debug_repair"})
+	sim.creature.route_time = 123.0
+	check_eq(SaveGame.write(sim, {"mode": "walk"}, path), OK, "write")
+	var other := GameSim.create()
+	var data := SaveGame.read(other, path)
+	check(not data.is_empty(), "read")
+	SaveGame.apply(other, data)
+	check_eq(other.count(1, "stone"), 9, "inventory")
+	check_eq(other.buildings.size(), 1, "building")
+	check(other.is_harvested("x"), "harvested node")
+	check_eq(other.repaired.size(), 3, "repairs")
+	check_near(other.creature.route_time, 123.0, 0.001, "Orrun route")
+	check(other.players[1].pos.distance_to(sim.players[1].pos) == 0.0, "position is exact")
+	DirAccess.remove_absolute(path)
+
+
+func test_a_broken_save_is_ignored() -> void:
+	var path := "user://test_broken.dat"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("not a save")
+	file.close()
+	check(SaveGame.read(GameSim.create(), path).is_empty(), "ignored")
+	DirAccess.remove_absolute(path)
