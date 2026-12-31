@@ -20,6 +20,10 @@ var seed_value: int
 ## before any chunk is built.
 var clearings: Array[DVec3] = []
 const CLEARING_M := 75.0
+## The look of each region, set once by Regions before any chunk is built:
+## {"centre": Vector3, "tone": Color, "amount": float}.
+var region_looks: Array[Dictionary] = []
+var region_blend_m := 250.0
 
 var _continent := FastNoiseLite.new()
 var _mountain := FastNoiseLite.new()
@@ -65,6 +69,55 @@ static func face_direction(face: int, a: float, b: float) -> DVec3:
 		n.x + u.x * ta + v.x * tb,
 		n.y + u.y * ta + v.y * tb,
 		n.z + u.z * ta + v.z * tb).normalized()
+
+
+## How much each region counts at a place, from 0 to 1. They add up to 1. Two
+## regions blend over `region_blend_m`, so there is no hard line.
+func region_weights(dir: DVec3) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(region_looks.size())
+	var at := dir.to_v3()
+	var nearest := INF
+	for i in region_looks.size():
+		out[i] = at.distance_to(region_looks[i].centre) * radius
+		nearest = minf(nearest, out[i])
+	var total := 0.0
+	for i in out.size():
+		out[i] = clampf(1.0 - (out[i] - nearest) / region_blend_m, 0.0, 1.0)
+		total += out[i]
+	for i in out.size():
+		out[i] /= total
+	return out
+
+
+## The ground color of a place with the tone of its region.
+func _toned(dir: DVec3, base: Color) -> Color:
+	if region_looks.is_empty():
+		return base
+	# Most places have one region. Find that fast: the terrain asks for every point.
+	var at := dir.to_v3()
+	var best := 0
+	var nearest := INF
+	var second := INF
+	for i in region_looks.size():
+		var d := at.distance_squared_to(region_looks[i].centre)
+		if d < nearest:
+			second = nearest
+			nearest = d
+			best = i
+		elif d < second:
+			second = d
+	if (sqrt(second) - sqrt(nearest)) * radius >= region_blend_m:
+		var look := region_looks[best]
+		return base if look.amount == 0.0 else base.lerp(look.tone, look.amount)
+	var weights := region_weights(dir)
+	var keep := 1.0
+	var added := Color(0, 0, 0)
+	for i in weights.size():
+		var part := weights[i] * float(region_looks[i].amount)
+		keep -= part
+		added += (region_looks[i].tone as Color) * part
+	return Color(base.r * keep + added.r, base.g * keep + added.g, base.b * keep + added.b)
 
 
 func in_clearing(dir: DVec3) -> bool:
@@ -241,7 +294,7 @@ func color(dir: DVec3, h: float, slope: float) -> Color:
 	if slope > 0.3:
 		# Banded rock on cliffs and canyon walls.
 		var band := 0.06 if fposmod(h, 9.0) < 4.5 else -0.04
-		return Color(0.46 + band, 0.34 + band * 0.5, 0.42)
+		return _toned(dir, Color(0.46 + band, 0.34 + band * 0.5, 0.42))
 	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
 	var shade := _detail.get_noise_3dv(p * 0.37) * 0.12
 	var base: Color
@@ -254,6 +307,7 @@ func color(dir: DVec3, h: float, slope: float) -> Color:
 			base = Color(0.30, 0.34, 0.46)
 		_:
 			base = Color(0.56, 0.52, 0.55) if h < 130.0 else Color(0.90, 0.92, 0.97)
+	base = _toned(dir, base)
 	return base.lightened(shade) if shade > 0.0 else base.darkened(-shade)
 
 

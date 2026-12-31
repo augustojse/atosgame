@@ -27,6 +27,11 @@ func _init(p: Planet, d: Dictionary, camp: DVec3) -> void:
 		var turn := i * 2.39996 + rng.randf() * 0.4
 		centres.append(up.scaled(along).add(side.scaled(ring * cos(turn))).add(
 				other.scaled(ring * sin(turn))).normalized())
+	planet.region_blend_m = float(d.blend_m)
+	for i in count:
+		var tone: Array = d.regions[i].get("tone", [0, 0, 0])
+		planet.region_looks.append({"centre": centres[i].to_v3(),
+				"tone": Color(tone[0], tone[1], tone[2]), "amount": d.regions[i].get("amount", 0.0)})
 	for i in count:
 		var want := centres[i]
 		if i == 0:
