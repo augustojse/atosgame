@@ -5,6 +5,7 @@
 #   --gpu N      graphics card number for Godot (ajse-nitrok: 1 is the GTX 1650)
 #   --minutes M  length of the long run scene (default 1; the hitch target uses 10)
 #   --allow-busy measure even if another Godot runs; the report says so
+# Runs are silent: --audio-driver Dummy, because runs can happen at night.
 # GODOT can name the Godot 4.8 program. Do not use the computer during the run.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -71,7 +72,7 @@ rm -f "$out/report.md" "$out/report.json" "$out/other-godot"
 watcher=$!
 trap 'kill "$watcher" 2>/dev/null || true' EXIT
 # Fullscreen, because a desktop window loses height to its title bar.
-"$godot" --path "$repo" --fullscreen --resolution 1920x1080 "${gpu[@]}" -- --bench="$out" --route="$route" 2>&1 |
+"$godot" --path "$repo" --audio-driver Dummy --fullscreen --resolution 1920x1080 "${gpu[@]}" -- --bench="$out" --route="$route" 2>&1 |
   tee "$out/run.log"
 [ -s "$out/report.md" ] || { echo "bench: no report was written, see $out/run.log" >&2; exit 1; }
 kill "$watcher" 2>/dev/null || true
@@ -82,7 +83,7 @@ if [ "$other" -gt 0 ] || [ -f "$out/other-godot" ]; then
 fi
 
 if [ "$shots" = 1 ]; then
-  "$godot" --path "$repo" --resolution 1280x720 "${gpu[@]}" -- --shots="$out/shots" 2>&1 |
+  "$godot" --path "$repo" --audio-driver Dummy --resolution 1280x720 "${gpu[@]}" -- --shots="$out/shots" 2>&1 |
     tee -a "$out/run.log"
   [ -s "$out/shots/shots.md" ] || { echo "bench: the screenshots failed, see $out/run.log" >&2; exit 1; }
   { echo; cat "$out/shots/shots.md"; } >>"$out/report.md"
