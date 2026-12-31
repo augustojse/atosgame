@@ -102,3 +102,9 @@ func test_joining_from_the_menu_has_a_player_at_once() -> void:
 	game.queue_free()
 	await frames(2)
 	tree.get_multiplayer().multiplayer_peer = OfflineMultiplayerPeer.new()
+
+
+func test_a_window_larger_than_the_screen_is_made_to_fit() -> void:
+	var main: GDScript = load("res://src/main.gd")
+	check_eq(main.fitted(Vector2i(1920, 1080), Vector2i(1536, 830)), Vector2i(1475, 830), "it fits")
+	check_eq(main.fitted(Vector2i(1280, 720), Vector2i(1920, 1050)), Vector2i(1280, 720), "no change")

@@ -66,8 +66,8 @@ Two threads already own these items.
 
 | Item | Note from Augusto | Proof when done | Owner |
 |---|---|---|---|
-| [ ] **P1** | The world randomly turns white | The cause is named. Screenshots over a 10 minute run keep the ground colors. | "Build first playable planet" |
-| [ ] **P2** | The text at the screen edge is cut off (seen in the screenshot) | All text fits at 1280x720, 1920x1080 and after a window resize. | "Build first playable planet" |
+| [ ] **P1** | The world randomly turns white | The cause is named. Screenshots over a 10 minute run keep the ground colors. | "Build first playable planet". Cause: idle chunks were freed. Fix merged (PR 43). PC check open. |
+| [ ] **P2** | The text at the screen edge is cut off (seen in the screenshot) | All text fits at 1280x720, 1920x1080 and after a window resize. | "Build first playable planet". Fix merged: the window fits the screen. PC check open. |
 | [ ] **P3** | The controls are too messy | 10 game actions or fewer on screen: move, look, jump, sprint, interact, use tool, inventory, build, scan, menu. **Person.** | "Build first playable planet" |
 | [ ] **P4** | The player needs an inventory | One inventory screen shows, uses and crafts items with mouse or gamepad. | "Build first playable planet" |
 | [ ] **P5** | The player needs a build menu | One build menu replaces the build shortcut keys. | "Build first playable planet" |
