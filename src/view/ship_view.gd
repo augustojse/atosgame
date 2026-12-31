@@ -6,6 +6,8 @@ var _engines: Array[Node3D] = []
 var _patches: Node3D
 var _damage: Node3D
 var _core: MeshInstance3D
+var _body := StaticBody3D.new()
+var _hull := CollisionShape3D.new()
 
 
 func setup() -> void:
@@ -54,6 +56,22 @@ func setup() -> void:
 	var c := LowPoly.new()
 	c.blob(Vector3(0, 3.15, 0.3), Vector3(0.45, 0.45, 0.45), Color(1.0, 0.82, 0.35, 0.05), 6, 4)
 	_core = c.instance(mat, self)
+
+	# The hull is solid, so that nobody walks into the ship and loses the view.
+	# It starts off: the ship is at the origin, where the player stands.
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.0, 3.2, 8.0)
+	_hull.shape = box
+	_hull.position = Vector3(0, 1.6, -1.0)
+	_hull.disabled = true
+	_body.add_child(_hull)
+	add_child(_body)
+
+
+## Turn the hull on after the ship stands in its place, and off in flight.
+func set_solid(solid: bool) -> void:
+	_hull.disabled = not solid
+	_body.force_update_transform()
 
 
 func show_repairs(repaired: Dictionary) -> void:

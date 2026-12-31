@@ -1,10 +1,14 @@
 # How to run and play the Stage 1 build
 
+For a 20 minute test with questions, see [playtest.md](playtest.md).
+
 ## Run
 1. Download [Godot 4.8 for Linux](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip).
 2. Unzip the file.
 3. In the repository folder, run `/path/to/Godot_v4.8-stable_linux.x86_64 --path . --import` once.
 4. Run `/path/to/Godot_v4.8-stable_linux.x86_64 --path .`
+
+To get a newer build, run `git pull`, then repeat steps 3 and 4.
 
 ## Menu
 The game starts with a menu: continue, new game, host, join, settings and quit.

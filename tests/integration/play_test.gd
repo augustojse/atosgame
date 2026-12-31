@@ -32,6 +32,8 @@ func test_walk_stays_on_the_ground_and_rebases_origin() -> void:
 	var player: Player = game.player
 	var start := player.upos.copy()
 	check_near(game.sim.planet.altitude(start), 0.0, 1.5, "standing on spawn")
+	# The player starts with the ship ahead, and the ship is solid.
+	player.heading = player.heading.rotated(player.up_vector(), PI * 0.5)
 	game.input_override.move = Vector2(0, 1)
 	game.input_override.sprint = true
 	await frames(300)
@@ -124,6 +126,21 @@ func _slope_near(sim: GameSim) -> DVec3:
 			if h > 3.0 and rise > 1.0 and rise < 2.0:
 				return sim.planet.surface_point(d)
 	return null
+
+
+func test_the_player_cannot_walk_into_the_ship() -> void:
+	var game := await _start()
+	var player: Player = game.player
+	var sim: GameSim = game.sim
+	var up := player.up_vector()
+	var toward := sim.ship_pos.sub(player.upos).to_v3()
+	player.heading = (toward - up * toward.dot(up)).normalized()
+	game.input_override.move = Vector2(0, 1)
+	await frames(300)
+	var off := player.upos.distance_to(sim.ship_pos)
+	check(off > 4.0, "stopped %.1f m from the middle of the ship" % off)
+	check(off <= float(sim.rules.ship_range_m), "still near enough to repair it: %.1f m" % off)
+	await _end(game)
 
 
 ## The computer test lost the floor when no collision shape was under the player.
