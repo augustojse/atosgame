@@ -9,6 +9,9 @@ const SEND_INTERVAL := 0.05
 ## The full state is larger, so it goes less often and after each action.
 const FULL_INTERVAL := 0.5
 
+## The host is gone, or it was never reached. Only a client gets this.
+signal lost(reached: bool)
+
 var sim: GameSim
 var active := false
 
@@ -22,8 +25,8 @@ func host(port: int = PORT) -> Error:
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer
-	multiplayer.peer_connected.connect(func(id: int) -> void: sim.add_player(id))
-	multiplayer.peer_disconnected.connect(func(id: int) -> void: sim.remove_player(id))
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	active = true
 	return OK
 
@@ -34,8 +37,37 @@ func join(address: String, port: int = PORT) -> Error:
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer
+	multiplayer.server_disconnected.connect(_on_lost.bind(true))
+	multiplayer.connection_failed.connect(_on_lost.bind(false))
 	active = true
 	return OK
+
+
+## Close the connection, so that the next game starts alone.
+func close() -> void:
+	if not active:
+		return
+	active = false
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+
+
+func _exit_tree() -> void:
+	close()
+
+
+func _on_peer_connected(id: int) -> void:
+	if multiplayer.is_server():
+		sim.add_player(id)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	sim.remove_player(id)
+
+
+func _on_lost(reached: bool) -> void:
+	close()
+	lost.emit(reached)
 
 
 func is_client() -> bool:
@@ -73,7 +105,8 @@ func _process(dt: float) -> void:
 				_client_motion.rpc(sim.motion_snapshot())
 	elif sim.players.has(local_id()):
 		var p: Dictionary = sim.players[local_id()]
-		_server_motion.rpc_id(1, p.pos.to_array(), p.sprinting, p.climbing, p.riding)
+		_server_motion.rpc_id(1, p.pos.to_array(), p.sprinting, p.climbing, p.riding, p.face,
+				p.gliding)
 
 
 func _connected() -> bool:
@@ -88,10 +121,11 @@ func _server_action(action: Dictionary) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _server_motion(pos: PackedFloat64Array, sprinting: bool, climbing: bool, riding: bool) -> void:
+func _server_motion(pos: PackedFloat64Array, sprinting: bool, climbing: bool, riding: bool,
+		face: Vector3, gliding: bool) -> void:
 	if multiplayer.is_server() and pos.size() == 3:
 		sim.report_motion(multiplayer.get_remote_sender_id(), DVec3.from_array(pos),
-				sprinting, climbing, riding)
+				sprinting, climbing, riding, face, gliding)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

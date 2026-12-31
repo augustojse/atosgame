@@ -96,13 +96,23 @@ func start_position() -> DVec3:
 
 func add_player(id: int) -> Dictionary:
 	players[id] = {
-		"pos": start_position(), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
+		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false,
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false,
 	}
 	return players[id]
+
+
+## The host starts at the start point. Others start around it, not inside it.
+func _start_for(id: int) -> DVec3:
+	var start := start_position()
+	if id == 1:
+		return start
+	var up := start.normalized().to_v3()
+	var side := start.tangent().to_v3().rotated(up, fposmod(id * 2.4, TAU))
+	return planet.surface_point(start.add_v3(side * 2.5).normalized(), 0.3)
 
 
 func remove_player(id: int) -> void:
@@ -110,7 +120,8 @@ func remove_player(id: int) -> void:
 
 
 ## Movement is owned by the player's own computer; the sim records it.
-func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding: bool) -> void:
+func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding: bool,
+		face := Vector3.FORWARD, gliding := false) -> void:
 	if not players.has(id):
 		return
 	var p: Dictionary = players[id]
@@ -118,6 +129,10 @@ func report_motion(id: int, pos: DVec3, sprinting: bool, climbing: bool, riding:
 	p.sprinting = sprinting
 	p.climbing = climbing
 	p.riding = riding
+	p.face = face
+	p.gliding = gliding
+	if p.in_ship:
+		ship_pos = pos.copy()
 
 
 func count(id: int, item: String) -> int:
@@ -532,7 +547,8 @@ func snapshot() -> Dictionary:
 func motion_snapshot() -> Dictionary:
 	var where := {}
 	for id in players:
-		where[id] = players[id].pos.to_array()
+		var p: Dictionary = players[id]
+		where[id] = [p.pos.to_array(), p.face, p.gliding, p.climbing, p.riding]
 	return {"clock": clock, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
 		"players": where}
 
@@ -541,7 +557,12 @@ func apply_motion(s: Dictionary, own_id: int) -> void:
 	clock = s.clock
 	for id in s.players:
 		if id != own_id and players.has(id):
-			players[id].pos = DVec3.from_array(s.players[id])
+			var m: Array = s.players[id]
+			players[id].pos = DVec3.from_array(m[0])
+			players[id].face = m[1]
+			players[id].gliding = m[2]
+			players[id].climbing = m[3]
+			players[id].riding = m[4]
 	creature.apply_snapshot(s.creature, is_night_at(creature.pos))
 	skitters.apply_snapshot(s.skitters)
 
@@ -554,7 +575,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
-			for key in ["pos", "sprinting", "climbing", "riding"]:
+			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding"]:
 				p[key] = players[id][key]
 		next[id] = p
 	players = next
@@ -564,7 +585,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 		buildings.append({"kind": b[0], "pos": DVec3.from_array(b[1])})
 	repaired = s.repaired.duplicate()
 	pods_ready.assign(s.pods)
-	ship_pos = DVec3.from_array(s.ship)
+	# A pilot keeps the ship where they fly it.
+	var flying: bool = players.has(own_id) and players[own_id].in_ship
+	if not flying:
+		ship_pos = DVec3.from_array(s.ship)
 	packs.clear()
 	for d in s.packs:
 		packs.append({"pos": DVec3.from_array(d[0]), "inventory": d[1].duplicate()})

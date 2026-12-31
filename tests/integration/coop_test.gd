@@ -1,0 +1,147 @@
+extends TestCase
+## Four players on one computer, and what that costs on the network.
+
+const PORT := 24601
+
+
+func _peer(name: String) -> NetSession:
+	var root := Node.new()
+	root.name = name
+	tree.root.add_child(root)
+	tree.set_multiplayer(MultiplayerAPI.create_default_interface(), root.get_path())
+	var net := NetSession.new()
+	net.name = "Net"
+	net.sim = GameSim.create()
+	root.add_child(net)
+	return net
+
+
+func _wait(seconds: float) -> void:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await tree.process_frame
+		OS.delay_msec(2)
+
+
+## Game seconds, which the send timer counts. A test can run faster than a clock.
+func _play(seconds: float) -> float:
+	var played := 0.0
+	while played < seconds:
+		await tree.process_frame
+		played += tree.root.get_process_delta_time()
+		OS.delay_msec(2)
+	return played
+
+
+func _sent(net: NetSession) -> float:
+	var peer := net.multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	return peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+
+
+func test_four_players_see_each_other_and_a_fifth_stays_out() -> void:
+	var host := _peer("Coop0")
+	check_eq(host.host(PORT), OK, "host")
+	host.sim.add_player(1)
+	var nets: Array[NetSession] = [host]
+	for i in 3:
+		var client := _peer("Coop%d" % (i + 1))
+		check_eq(client.join("127.0.0.1", PORT), OK, "join")
+		client.sim.add_player(client.local_id())
+		nets.append(client)
+	await _wait(1.5)
+	for net in nets:
+		check_eq(net.sim.players.size(), 4, "%s sees four players" % net.get_parent().name)
+
+	for i in range(1, 4):
+		var at: DVec3 = host.sim.players[nets[i].local_id()].pos
+		check(at.distance_to(host.sim.players[1].pos) > 1.0, "player %d does not start inside the host" % i)
+
+	# Each client walks to its own place and faces its own way.
+	for i in range(1, 4):
+		var sim := nets[i].sim
+		var id := nets[i].local_id()
+		var spot := sim.planet.surface_point(
+				sim.ship_pos.add(sim.ship_pos.tangent().scaled(20.0 * i)).normalized())
+		sim.report_motion(id, spot, false, false, false, Vector3(i, 0, 1).normalized(), i == 2)
+	await _wait(0.6)
+	for i in range(1, 4):
+		var id := nets[i].local_id()
+		var own: Dictionary = nets[i].sim.players[id]
+		for net in nets:
+			var seen: Dictionary = net.sim.players[id]
+			check(seen.pos.distance_to(own.pos) < 0.1, "position of player %d" % i)
+			check(seen.face.distance_to(own.face) < 0.01, "facing of player %d" % i)
+			check_eq(seen.gliding, i == 2, "glider of player %d" % i)
+
+	# A fifth computer cannot get in.
+	var extra := _peer("Coop4")
+	check_eq(extra.join("127.0.0.1", PORT), OK, "the attempt starts")
+	await _wait(1.0)
+	check_eq(host.sim.players.size(), 4, "still four players")
+
+	# Measure with a world that was played for a while.
+	for i in 400:
+		host.sim.harvested["3:9:100:200:%d" % i] = 100.0
+	await _wait(0.6)
+	for net in nets:
+		_sent(net)
+	var played: float = await _play(8.0)
+	var host_kbs := _sent(host) / played / 1024.0
+	var client_kbs := _sent(nets[1]) / played / 1024.0
+	var full := var_to_bytes(host.sim.snapshot()).size()
+	var motion := var_to_bytes(host.sim.motion_snapshot()).size()
+	print("       network: host sends %.1f KiB/s, a client %.1f KiB/s; full state %d B, motion %d B"
+			% [host_kbs, client_kbs, full, motion])
+	check(motion < 1200, "motion fits one packet: %d B" % motion)
+	check(host_kbs > 1.0 and host_kbs < 400.0, "host upload %.1f KiB/s" % host_kbs)
+	check(client_kbs < 20.0, "client upload %.1f KiB/s" % client_kbs)
+
+	# A player who leaves is removed for everybody.
+	var left := nets[3].local_id()
+	nets[3].multiplayer.multiplayer_peer.close()
+	await _wait(1.5)
+	for i in 3:
+		check(not nets[i].sim.players.has(left), "player removed on %d" % i)
+	# When the host goes, the others are told and stop using the connection.
+	var told: Array[bool] = []
+	nets[1].lost.connect(func(reached: bool) -> void: told.append(reached))
+	host.close()
+	await _wait(1.5)
+	check_eq(told, [true] as Array[bool], "told that the host left")
+	check(not nets[1].active and nets[1].local_id() == 1, "plays alone")
+
+	nets.append(extra)
+	for net in nets:
+		net.close()
+		net.get_parent().queue_free()
+	await frames(2)
+
+
+func test_the_other_players_are_drawn_and_move() -> void:
+	var sim := GameSim.create()
+	sim.add_player(1)
+	sim.add_player(7)
+	var others := RemotePlayers.new()
+	others.sim = sim
+	others.ground_cells = (1 << Scatter.level_for(sim.planet, 50.0)) * 24
+	tree.root.add_child(others)
+	var origin := sim.start_position()
+	others.update(0.016, 1, origin)
+	check_eq(others.count(), 1, "one other player, not the own one")
+	var from: DVec3 = sim.players[7].pos.copy()
+	var side := from.tangent()
+	for i in 60:
+		sim.players[7].pos = from.add(side.scaled(i * 4.0 / 60.0))
+		others.update(1.0 / 60.0, 1, origin)
+	var drawn: DVec3 = others.drawn_position(7)
+	check(drawn.distance_to(sim.players[7].pos) < 0.5, "follows closely: %.2f m" % drawn.distance_to(sim.players[7].pos))
+	sim.players[7].in_ship = true
+	others.update(0.016, 1, origin)
+	check_eq(others.count(), 0, "not drawn inside the ship")
+	sim.players[7].in_ship = false
+	others.update(0.016, 1, origin)
+	sim.remove_player(7)
+	others.update(0.016, 1, origin)
+	check_eq(others.count(), 0, "gone when the player leaves")
+	others.queue_free()
+	await frames(1)

@@ -50,12 +50,17 @@ To skip the start menu, add `-- --no-menu` to the run command.
 
 No person tested the gamepad with real hardware yet.
 
-## Co-op (early)
-- Host: add `-- --host` to the run command. The port is UDP 24565.
-- A new game: add `-- --new`. The next save replaces the old one.
-- Join: add `-- --join=HOST_ADDRESS`.
+## Co-op for up to 4 players (early)
+1. On the first computer, choose "Host co-op" in the menu.
+2. On each other computer, choose "Join co-op", type the address of the host, then press "Join".
 
-Co-op shares the world state. It does not draw the other players yet.
+- The port is UDP 24565. Both computers must be on the same network, or the host must open the port.
+- You see the other players as astronauts with a number.
+- All players share the world. Only the host saves it.
+- If the host leaves, each other player goes back to their own game.
+- Command line: add `-- --host` or `-- --join=HOST_ADDRESS`. Add `-- --new` to start a new game.
+
+Not done yet: player names, chat, and saved inventories for players who join.
 
 ## Tests and screenshots
 - Tests: `godot --headless --path . --fixed-fps 60 -s res://tests/run_tests.gd`

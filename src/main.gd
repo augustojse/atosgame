@@ -13,6 +13,8 @@ const CRAFT_KEYS := ["cutter", "flask", "ferrite_plate", "fuel_cell", "roast_bul
 const PAD_LOOK := 2.6
 
 ## Set before the scene loads again, so that a new game starts without the menu.
+## Why the last co-op game ended. It survives the reload of the scene.
+static var lost_message := ""
 static var skip_menu := false
 
 var sim: GameSim
@@ -22,6 +24,7 @@ var creature_view := CreatureView.new()
 var ground_detail := GroundDetail.new()
 var player := Player.new()
 var ship_view := ShipView.new()
+var remote_players := RemotePlayers.new()
 var hud := Hud.new()
 var soundscape := Soundscape.new()
 var origin := DVec3.new()
@@ -66,7 +69,7 @@ func _ready() -> void:
 		settings_path = Settings.DEFAULT_PATH
 		settings.read(settings_path)
 	if input_override == null and not args.has("shots") and not args.has("bench") \
-			and not args.has("join"):
+			and not (args.has("join") and lost_message == ""):
 		save_path = SaveGame.DEFAULT_PATH
 	sim = GameSim.create()
 	net.sim = sim
@@ -76,10 +79,11 @@ func _ready() -> void:
 		var err := net.host()
 		if err != OK:
 			push_error("Cannot host: %s" % error_string(err))
-	elif args.has("join"):
+	elif args.has("join") and lost_message == "":
 		var err := net.join(args.join if args.join != "" else "127.0.0.1")
 		if err != OK:
 			push_error("Cannot join: %s" % error_string(err))
+	net.lost.connect(_on_host_lost)
 	sim.add_player(net.local_id())
 	sim.event.connect(func(id: int, text: String) -> void:
 		if id == net.local_id():
@@ -102,7 +106,10 @@ func _ready() -> void:
 	player.setup(sim, net, creature_view)
 	player.ground_cells = planet_view.ground_cells()
 	add_child(player)
-	player.spawn(sim.start_position(), sim.ship_pos)
+	remote_players.sim = sim
+	remote_players.ground_cells = planet_view.ground_cells()
+	add_child(remote_players)
+	player.spawn(sim.players[net.local_id()].pos, sim.ship_pos)
 	add_child(hud)
 	soundscape.setup(sim, net, player, creature_view)
 	add_child(soundscape)
@@ -115,6 +122,9 @@ func _ready() -> void:
 		hud.show_message("Game loaded.")
 	else:
 		hud.show_message("The Lark is down on %s. Three systems are broken." % sim.planet.config.name)
+	if lost_message != "":
+		hud.show_message(lost_message)
+		lost_message = ""
 	if args.has("shots"):
 		var tour: Node = load("res://tools/tour.gd").new()
 		tour.out_dir = args.shots
@@ -130,6 +140,13 @@ func _ready() -> void:
 		_apply_settings()
 	if loaded or settings.values.taught or tool_run:
 		tutorial.step = Tutorial.STEPS.size()
+
+
+## Go back to the own game. A client never saves the world of the host.
+func _on_host_lost(reached: bool) -> void:
+	lost_message = "The host left. This is your own game." if reached \
+			else "Could not reach the host. This is your own game."
+	get_tree().reload_current_scene.call_deferred()
 
 
 func _setup_menu() -> void:
@@ -191,7 +208,9 @@ func _on_menu(command: String, argument: String) -> void:
 				save_path = ""
 				tutorial.step = Tutorial.STEPS.size()
 				# The screen reads this player before the next physics step.
+				sim.players.clear()
 				sim.add_player(net.local_id())
+				player.spawn(sim.players[net.local_id()].pos, sim.ship_pos)
 			_close_menu()
 		"craft":
 			net.request({"type": "craft", "recipe": argument})
@@ -376,6 +395,7 @@ func _process(dt: float) -> void:
 	ground_detail.update(player.upos)
 	FrameLog.time("grass ms", mark)
 	player.update_camera()
+	remote_players.update(dt, net.local_id(), origin)
 	_update_ship()
 	_update_sky()
 	_update_buildings()
