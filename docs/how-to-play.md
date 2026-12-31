@@ -21,40 +21,36 @@ To skip the start menu, add `-- --no-menu` to the run command.
 | Key | Action |
 |---|---|
 | W A S D, mouse | Move and look |
-| Shift, Space | Sprint, jump |
-| E | Gather, board, leave. Hold to climb a leg of the Orrun or to hold on |
-| Q, F, C | Drink, eat, fill the flask |
-| 1 to 6 | Craft: cutter, flask, ferrite plate, fuel cell, roast bulbfruit, glider |
-| Space (hold in the air) | Glide, if you have a glider |
-| X | Remove a camp object and get the materials back |
-| F5 | Save. The game also saves every 30 s and when you close it |
-| M | Sound and music on, music off, all off |
-| Backspace (hold 10 s) | Return to your camp if you are stuck |
-| F1 to F4 | Build: campfire, workbench, smelter, bed |
-| R | Repair the Lark |
+| Shift | Sprint |
+| Space | Jump. Hold in the air to glide, if you have a glider |
+| E | Interact: gather, repair, drink, board, leave. Hold to climb the Orrun or to hold on |
+| Tab (or I) | Inventory: see items, eat, drink, make things |
+| B | Build menu |
 | T | Scan the creature that you look at |
-| V, H, Esc | Camera, help, menu |
-| F9 | Debug: repair the Lark at once |
+| Esc | Menu |
 | Ship: W A S D, Space, Ctrl | Fly, climb, descend |
+
+Other keys: V changes the camera, H hides the key text, M changes sound and music, F5 saves, hold Backspace 10 s to return to your camp. The game also saves every 30 s and when you close it.
 
 ## Gamepad
 
 | Button | Action |
 |---|---|
 | Left stick, right stick | Move, look |
-| A, X | Jump or glide, gather or climb |
-| B, Y | Descend (ship), repair |
-| LB, RB | Drink, eat |
-| D-pad up, D-pad left | Fill the flask, remove a camp object |
+| Press left stick | Sprint |
+| A | Jump or glide |
+| X | Interact |
+| Y | Inventory |
+| D-pad down | Build menu |
 | D-pad right | Scan a creature |
-| Press left stick, press right stick | Sprint, camera |
-| Back, Start | Help, menu |
+| Start | Menu |
+| B | Descend (ship), back in menus |
 
 No person tested the gamepad with real hardware yet.
 
 ## Build a base
-1. Press **B** (D-pad down) to start build mode. A preview shows where the piece goes.
-2. Press **[** or **]** (LB, RB) to choose one of 30 pieces. The line shows the cost.
+1. Press **B** (D-pad down) and choose a piece. A preview shows where the piece goes.
+2. Press **[** or **]** (LB, RB) to change the piece. The line shows the cost.
 3. Press **E** (X) to place it. A red preview does not fit there.
 
 - Floors and furniture go in the cell ahead. Walls go on the edge of your own cell that you face.
@@ -62,6 +58,7 @@ No person tested the gamepad with real hardware yet.
 - Press **X** (D-pad left) to remove the piece in the preview. You get all materials back.
 - A piece needs the ground or a supported piece. It can reach 4 cells from the ground.
 - Press **B** again to stop.
+- The build menu also makes the campfire, workbench, smelter and bed, and picks them up.
 
 ## Skills (2 of 6 so far)
 You get experience (XP) from the things that you do. Every 2 levels give 1 talent point.

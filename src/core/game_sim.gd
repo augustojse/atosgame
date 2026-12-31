@@ -896,18 +896,18 @@ func objective(id: int) -> String:
 	if repaired.size() == items.repairs.size():
 		return "Board the Lark (E) and climb to 2000 m."
 	if count(id, "cutter") == 0:
-		return "Gather 3 stone and 4 fiber, then craft a cutter (1)."
+		return "Gather 3 stone and 4 fiber, then craft a cutter (inventory)."
 	if not built.has("campfire"):
-		return "Build a campfire (F1): 4 stone, 5 reedwood."
+		return "Build a campfire (build menu): 4 stone, 5 reedwood."
 	if not built.has("workbench"):
-		return "Build a workbench (F2): 10 reedwood, 6 stone."
+		return "Build a workbench (build menu): 10 reedwood, 6 stone."
 	if not built.has("smelter") and not repaired.has("hull"):
-		return "Build a smelter (F3): 15 stone, 5 ferrite."
+		return "Build a smelter (build menu): 15 stone, 5 ferrite."
 	if not repaired.has("hull"):
-		return "Craft 10 ferrite plates (3), then repair the hull at the Lark (R)."
+		return "Craft 10 ferrite plates (inventory), then repair the hull at the Lark (E)."
 	if not repaired.has("engines"):
-		return "Craft 6 fuel cells (4), then repair the engines at the Lark (R)."
-	return "Climb an Orrun leg (hold E), pick 3 skyseeds (E), repair the lift core (R)."
+		return "Craft 6 fuel cells (inventory), then repair the engines at the Lark (E)."
+	return "Climb an Orrun leg (hold E), pick 3 skyseeds (E), repair the lift core (E)."
 
 
 ## Plain-data copy of the shared state, for sending to other players.

@@ -45,4 +45,4 @@ func text(pad: bool) -> String:
 		"gather":
 			return "Go to a small plant or a stone. Press %s to gather it." % Controls.label("use", pad)
 	return "Gather 3 stone and 4 fiber. %s to make a cutter." \
-			% ("Press Start, then Make," if pad else "Press 1")
+			% ("Press Y" if pad else "Press Tab")

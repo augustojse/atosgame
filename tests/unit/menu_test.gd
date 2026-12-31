@@ -52,20 +52,26 @@ func test_the_menu_pages_open_and_go_back() -> void:
 	var sim := GameSim.create()
 	var menu := GameMenu.new()
 	menu.settings = Settings.new()
-	menu.recipes = sim.items.recipes
 	menu.buildings = sim.items.buildings
+	menu.pieces = sim.building.data.pieces
+	menu.inventory_rows = func() -> Array:
+		return [{"text": "Cutter", "command": "craft", "argument": "cutter", "open": true}]
 	var asked: Array = []
 	menu.chosen.connect(func(command: String, argument: String) -> void:
 		asked.append([command, argument]))
 	tree.root.add_child(menu)
 	menu.open("pause")
-	menu._show("make")
-	var buttons := menu._box.get_children().filter(func(c: Node) -> bool: return c is Button)
-	check_eq(buttons.size(), sim.items.recipes.size() + sim.items.buildings.size() + 1, "make list")
-	(buttons[0] as Button).pressed.emit()
-	check_eq(asked.back()[0], "craft", "a recipe button asks to craft")
+	menu._open_from_pause("inventory")
+	var make := menu._first_control(menu._box) as Button
+	check(make != null, "a gamepad has a button to start from")
+	make.pressed.emit()
+	check_eq(asked.back(), ["craft", "cutter"], "a recipe button asks to craft")
 	menu.back()
 	check_eq(menu.page, "pause", "back to pause")
+	menu._open_from_pause("build")
+	(menu._first_control(menu._box) as Button).pressed.emit()
+	check_eq(asked.back()[0], "build", "a camp button asks to build")
+	menu.back()
 	menu.back()
 	check_eq(asked.back()[0], "resume", "back from pause resumes")
 	menu.queue_free()
@@ -108,3 +114,26 @@ func test_a_window_larger_than_the_screen_is_made_to_fit() -> void:
 	var main: GDScript = load("res://src/main.gd")
 	check_eq(main.fitted(Vector2i(1920, 1080), Vector2i(1536, 830)), Vector2i(1475, 830), "it fits")
 	check_eq(main.fitted(Vector2i(1280, 720), Vector2i(1920, 1050)), Vector2i(1280, 720), "no change")
+
+
+func test_tab_and_b_open_their_pages_and_close_them() -> void:
+	var game: Node3D = load("res://src/main.tscn").instantiate()
+	game.input_override = PlayerInput.new()
+	tree.root.add_child(game)
+	await frames(5)
+	for pair: Array in [["inventory", "inventory"], ["build", "build"]]:
+		var key := InputEventAction.new()
+		key.action = pair[0]
+		key.pressed = true
+		check(game._page_key(key), "%s opens" % pair[0])
+		check_eq(game.menu.page, pair[1], "the page")
+		check(game._page_key(key), "%s closes" % pair[0])
+		check(not game.menu.is_open(), "closed")
+	game.sim.players[game.net.local_id()].inventory = {"stone": 3, "fiber": 4}
+	game._on_menu("craft", "cutter")
+	await frames(3)
+	check_eq(game.sim.count(game.net.local_id(), "cutter"), 1, "the inventory makes a cutter")
+	game._on_menu("piece", "wood_wall")
+	check(game.build_mode and game.piece_kind() == "wood_wall", "the build menu picks a piece")
+	game.queue_free()
+	await frames(2)

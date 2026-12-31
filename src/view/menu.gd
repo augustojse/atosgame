@@ -8,8 +8,12 @@ signal setting_changed(key: String, value: Variant)
 var settings: Settings
 ## The game sets these so that the menu shows the right buttons.
 var has_save := false
-var recipes: Dictionary = {}
 var buildings: Dictionary = {}
+var pieces: Dictionary = {}
+## Returns the lines of the inventory page.
+var inventory_rows := Callable()
+## The rows that the inventory page shows now.
+var shown_rows: Array = []
 ## Returns the lines of the skills page: {"text"} for a title, and {"text",
 ## "talent", "open"} for a talent.
 var skill_rows := Callable()
@@ -43,6 +47,7 @@ func is_open() -> bool:
 ## Show "start" or "pause".
 func open(name: String) -> void:
 	visible = true
+	_from_pause = false
 	_show(name)
 
 
@@ -56,13 +61,20 @@ func back() -> void:
 	match page:
 		"settings", "join":
 			_show("start" if _first == "start" else "pause")
-		"make", "skills", "creatures":
+		"skills", "creatures":
 			_show("pause")
+		"inventory", "build":
+			if _first == "pause" and _from_pause:
+				_show("pause")
+			else:
+				chosen.emit("resume", "")
 		"pause":
 			chosen.emit("resume", "")
 
 
 var _first := "start"
+## The inventory and build pages go back to where they came from.
+var _from_pause := false
 
 
 func _show(name: String) -> void:
@@ -87,21 +99,63 @@ func _show(name: String) -> void:
 		"pause":
 			_title("Paused")
 			_button("Resume", func() -> void: chosen.emit("resume", ""))
-			_button("Make and build", func() -> void: _show("make"))
+			_button("Inventory", func() -> void: _open_from_pause("inventory"))
+			_button("Build", func() -> void: _open_from_pause("build"))
 			_button("Skills", func() -> void: _show("skills"))
 			_button("Creatures", func() -> void: _show("creatures"))
 			_button("Return to the ship", func() -> void: chosen.emit("return", ""))
 			_button("Settings", func() -> void: _show("settings"))
 			_button("Save and quit", func() -> void: chosen.emit("quit", ""))
-		"make":
-			_title("Make and build")
-			for id: String in recipes:
-				_button("%s  (%s)" % [recipes[id].name, _cost(recipes[id])],
-						func() -> void: chosen.emit("craft", id))
+		"inventory":
+			_title("Inventory")
+			shown_rows = inventory_rows.call()
+			# Two columns keep every line on a small screen.
+			var sides := HBoxContainer.new()
+			sides.add_theme_constant_override("separation", 32)
+			_box.add_child(sides)
+			var side := VBoxContainer.new()
+			sides.add_child(side)
+			for row: Dictionary in shown_rows:
+				if row.text == "Make:":
+					side = VBoxContainer.new()
+					sides.add_child(side)
+				if not row.has("command"):
+					var label := Label.new()
+					label.text = row.text
+					side.add_child(label)
+					continue
+				var button := Button.new()
+				button.text = row.text
+				button.disabled = not row.open
+				var command: String = row.command
+				var argument: String = row.argument
+				button.pressed.connect(func() -> void: chosen.emit(command, argument))
+				side.add_child(button)
+			_button("Close", back)
+		"build":
+			_title("Build")
+			var sides := HBoxContainer.new()
+			sides.add_theme_constant_override("separation", 32)
+			_box.add_child(sides)
+			var camp := _column(sides, "Camp")
 			for id: String in buildings:
-				_button("Build %s  (%s)" % [String(buildings[id].name).to_lower(), _cost(buildings[id])],
-						func() -> void: chosen.emit("build", id))
-			_button("Back", back)
+				_entry(camp, "%s  (%s)" % [buildings[id].name, cost_text(buildings[id])], "build", id)
+			_entry(camp, "Pick up the camp item near you", "pick_up", "")
+			# One column for each material, so that all pieces fit on the screen.
+			var by_material := {}
+			for id: String in pieces:
+				# A single thing, such as a table, goes to the camp column.
+				var material := id.get_slice("_", 0)
+				if material == id:
+					_entry(camp, "%s  (%s)" % [pieces[id].name, cost_text(pieces[id])], "piece", id)
+					continue
+				if not by_material.has(material):
+					by_material[material] = _column(sides, "%s pieces" % material.capitalize())
+				# The column names the material, so the button does not.
+				var short := String(pieces[id].name).substr(String(pieces[id].name).find(" ") + 1)
+				_entry(by_material[material], "%s  (%s)" % [short.capitalize(), cost_text(pieces[id])],
+						"piece", id)
+			_button("Close", back)
 		"creatures":
 			_title("Creatures")
 			for row: String in creature_rows.call():
@@ -156,7 +210,34 @@ func refresh_skills() -> void:
 		_show("skills")
 
 
-func _cost(entry: Dictionary) -> String:
+func _open_from_pause(name: String) -> void:
+	_from_pause = true
+	_show(name)
+
+
+func _column(parent: Control, title: String) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	parent.add_child(column)
+	var label := Label.new()
+	label.text = title
+	column.add_child(label)
+	return column
+
+
+func _entry(column: VBoxContainer, text: String, command: String, argument: String) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(func() -> void: chosen.emit(command, argument))
+	column.add_child(button)
+
+
+## Draw the inventory again after a change.
+func refresh_inventory() -> void:
+	if page == "inventory":
+		_show("inventory")
+
+
+static func cost_text(entry: Dictionary) -> String:
 	var parts: Array[String] = []
 	for item: String in entry.cost:
 		parts.append("%d %s" % [entry.cost[item], item.replace("_", " ")])
@@ -201,7 +282,16 @@ func _switch(text: String, key: String) -> void:
 
 ## A gamepad needs a selected control to start from.
 func _focus_first() -> void:
-	for child in _box.get_children():
-		if child is Button or child is Slider or child is LineEdit:
-			child.grab_focus()
-			return
+	var first := _first_control(_box)
+	if first != null:
+		first.grab_focus()
+
+
+func _first_control(node: Node) -> Control:
+	for child in node.get_children():
+		if (child is Button and not child.disabled) or child is Slider or child is LineEdit:
+			return child
+		var inner := _first_control(child)
+		if inner != null:
+			return inner
+	return null
