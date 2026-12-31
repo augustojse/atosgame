@@ -76,7 +76,7 @@ Its order does not change. Start these items after it releases `src/`.
 
 ### Stage 2: play together
 
-- [ ] **B1.** Co-op test with 4 players and network measurements.
+- [x] **B1.** Co-op test with 4 players and network measurements. Results: `production/qa/evidence/coop-b1.md`. Not tested on 2 real computers.
 - [ ] **B2.** Full save and load for co-op worlds.
 - [ ] **B3.** Snap building, 30 pieces.
 - [ ] **B4.** Skills and talents, first two disciplines, then all six.
