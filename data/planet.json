@@ -16,5 +16,5 @@
   "highland_height_m": 70,
   "day_length_s": 1800,
   "day_fraction": 0.667,
-  "terrain": {"max_level": 7, "grid": 24, "split_factor": 1.8, "collision_range_m": 90}
+  "terrain": {"finest_chunk_m": 50, "grid": 24, "split_factor": 1.8, "collision_range_m": 90}
 }

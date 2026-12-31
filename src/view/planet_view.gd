@@ -34,13 +34,21 @@ func setup(game: GameSim) -> void:
 	sim = game
 	planet = game.planet
 	var t: Dictionary = planet.config.terrain
-	_max_level = int(t.max_level)
+	# The finest level follows the planet size, so bigger planets need no code change.
+	_max_level = Scatter.level_for(planet, float(t.finest_chunk_m))
 	_grid = int(t.grid)
 	_split = float(t.split_factor)
 	_collision_range = float(t.collision_range_m)
 	_terrain_material.shader = preload("res://src/view/shaders/terrain.gdshader")
 	_water_material.shader = preload("res://src/view/shaders/water.gdshader")
 	_meshes = FloraMeshes.build_all()
+
+
+## Worker tasks use this node, so wait for them before it goes away.
+func _exit_tree() -> void:
+	for n: Vector4i in _pending:
+		WorkerThreadPool.wait_for_task_completion(_pending[n])
+	_pending.clear()
 
 
 ## True when nothing is left to build for the current view.

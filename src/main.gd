@@ -1,6 +1,6 @@
 extends Node3D
 ## Wires the game logic to the views, handles input, the floating origin and
-## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR.
+## the sky. Command line (after "--"): --host, --join=ADDRESS, --shots=DIR, --bench.
 
 const REBASE_DISTANCE := 500.0
 const BUILD_KEYS := ["campfire", "workbench", "smelter", "bed"]
@@ -65,6 +65,8 @@ func _ready() -> void:
 		var tour: Node = load("res://tools/tour.gd").new()
 		tour.out_dir = args.shots
 		add_child(tour)
+	elif args.has("bench"):
+		add_child(load("res://tools/bench.gd").new())
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

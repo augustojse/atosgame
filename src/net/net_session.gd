@@ -4,7 +4,7 @@ extends Node
 ## Clients send actions and positions; the host sends the shared state back.
 
 const PORT := 24565
-const MAX_PLAYERS := 8
+const MAX_PLAYERS := 4
 const SEND_INTERVAL := 0.05
 
 var sim: GameSim

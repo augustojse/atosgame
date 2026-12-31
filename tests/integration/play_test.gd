@@ -89,3 +89,14 @@ func test_board_fly_to_orbit_and_land() -> void:
 			break
 	check(game.sim.planet.altitude(player.upos) <= 5.0, "back near the ground")
 	await _end(game)
+
+
+func test_closing_while_chunks_build_does_not_hang() -> void:
+	var game: Node3D = load("res://src/main.tscn").instantiate()
+	game.input_override = PlayerInput.new()
+	tree.root.add_child(game)
+	await tree.process_frame
+	await tree.process_frame
+	check(not game.planet_view.is_settled(), "chunks are still building")
+	game.queue_free()
+	await frames(2)
