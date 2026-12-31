@@ -19,6 +19,9 @@ var _segments: Array[Dictionary] = []
 var _load_s := 0.0
 var _load_start := ""
 var _video_mb := 0.0
+## One line for each frame above the hitch limit, with what the frame did.
+var _slow: Array[String] = []
+var _compiles := 0
 
 
 func _ready() -> void:
@@ -117,9 +120,14 @@ func _measure(label: String, turn: float, move := Vector2.ZERO, seconds := MEASU
 		game.input_override.look = Vector2(look, 0)
 		if warm < WARMUP_S:
 			warm += dt
+			_compiles = _pipeline_compiles()
 			continue
 		times.append(dt)
 		total += dt
+		var compiles := _pipeline_compiles()
+		if dt * 1000.0 > BenchStats.HITCH_MS:
+			_slow.append(_describe_slow(label, total, dt, view, compiles - _compiles))
+		_compiles = compiles
 		cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(view) \
 				+ RenderingServer.get_frame_setup_time_cpu()
 		gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(view)
@@ -135,6 +143,27 @@ func _measure(label: String, turn: float, move := Vector2.ZERO, seconds := MEASU
 	_segments.append(s)
 	print("bench: %-28s average %.1f fps, 95th %.1f ms, worst %.1f ms, hitches %d" % [
 		label, s.fps, s.p95_ms, s.worst_ms, s.hitches])
+
+
+func _pipeline_compiles() -> int:
+	var sum := 0
+	for monitor in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
+			Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW,
+			Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		sum += int(Performance.get_monitor(monitor))
+	return sum
+
+
+func _describe_slow(label: String, at: float, dt: float, view: RID, compiles: int) -> String:
+	var parts: Array[String] = []
+	for key: String in FrameLog.last:
+		parts.append("%s %.1f" % [key, FrameLog.last[key]])
+	for key: String in FrameLog.pending():
+		parts.append("next tick %s %.1f" % [key, FrameLog.pending()[key]])
+	return "%.1f ms in \"%s\" at %.0f s: render CPU %.1f ms, GPU %.1f ms, new shader pipelines %d, %s" % [
+		dt * 1000.0, label, at,
+		RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu(),
+		RenderingServer.viewport_get_measured_render_time_gpu(view), compiles, ", ".join(parts)]
 
 
 func _first_line(path: String) -> String:
@@ -237,7 +266,9 @@ func _write_report(area_s: float) -> void:
 			s.render_cpu_ms, s.render_gpu_ms, s.draw_calls, s.triangles])
 	lines.append_array(["", "- Peak video memory: %.0f MB." % _video_mb,
 		"- A jump to a new area takes %.1f s to build." % area_s,
-		"", "## Conditions", "", "| Item | Value |", "|---|---|"])
+		"", "## Slow frames", ""])
+	lines.append_array(_slow.map(func(s: String) -> String: return "- " + s) if not _slow.is_empty() else ["None."])
+	lines.append_array(["", "## Conditions", "", "| Item | Value |", "|---|---|"])
 	for key: String in c:
 		lines.append("| %s | %s |" % [key.replace("_", " "), c[key]])
 	lines.append("")
@@ -247,7 +278,7 @@ func _write_report(area_s: float) -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_save("report.md", "\n".join(lines))
 	_save("report.json", JSON.stringify({"conditions": c, "load_s": _load_s, "area_load_s": area_s,
-			"peak_ram_mb": ram, "peak_video_mb": _video_mb, "scenes": _segments}, "  ") + "\n")
+			"peak_ram_mb": ram, "peak_video_mb": _video_mb, "scenes": _segments, "slow_frames": _slow}, "  ") + "\n")
 	print("bench: report in %s" % out_dir.path_join("report.md"))
 
 

@@ -80,6 +80,7 @@ func _ready() -> void:
 	add_child(ship_view)
 	player.origin = origin
 	player.setup(sim, net, creature_view)
+	player.ground_cells = planet_view.ground_cells()
 	add_child(player)
 	player.spawn(sim.start_position(), sim.ship_pos)
 	add_child(hud)
@@ -212,6 +213,8 @@ func _read_input() -> PlayerInput:
 
 
 func _physics_process(dt: float) -> void:
+	var mark := Time.get_ticks_usec()
+	FrameLog.add("physics ticks", 1)
 	var id := net.local_id()
 	if not sim.players.has(id):
 		sim.add_player(id)
@@ -225,16 +228,25 @@ func _physics_process(dt: float) -> void:
 	_autosave += dt
 	if _autosave > 30.0:
 		_autosave = 0.0
+		var before_save := Time.get_ticks_usec()
 		save_game()
+		FrameLog.time("save ms", before_save)
 	if player.position.length() > REBASE_DISTANCE:
 		_rebase(player.upos.copy())
 	creature_view.update(dt, origin, player.upos)
+	FrameLog.time("physics ms", mark)
 
 
 func _process(dt: float) -> void:
+	var mark := Time.get_ticks_usec()
+	var frame_mark := mark
 	var view := origin.add_v3(player.camera.global_position)
+	mark = Time.get_ticks_usec()
 	planet_view.update(view, player.upos)
+	FrameLog.time("terrain ms", mark)
+	mark = Time.get_ticks_usec()
 	ground_detail.update(player.upos)
+	FrameLog.time("grass ms", mark)
 	player.update_camera()
 	_update_ship()
 	_update_sky()
@@ -243,9 +255,12 @@ func _process(dt: float) -> void:
 	_update_loading()
 	soundscape.update(dt, origin)
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length())
+	FrameLog.time("process ms", frame_mark)
+	FrameLog.end_frame()
 
 
 func _rebase(new_origin: DVec3) -> void:
+	FrameLog.add("origin moves", 1)
 	origin = new_origin
 	player.rebase(origin)
 	planet_view.rebase(origin)

@@ -22,5 +22,5 @@
   "canyon_depth_m": 85,
   "day_length_s": 1800,
   "day_fraction": 0.667,
-  "terrain": {"finest_chunk_m": 50, "grid": 24, "split_factor": 1.5, "collision_range_m": 90}
+  "terrain": {"finest_chunk_m": 50, "grid": 24, "split_factor": 1.5}
 }

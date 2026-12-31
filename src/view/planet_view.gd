@@ -19,7 +19,6 @@ var origin := DVec3.new()
 var _max_level: int
 var _grid: int
 var _split: float
-var _collision_range: float
 var _terrain_material := ShaderMaterial.new()
 var _water_material := ShaderMaterial.new()
 var _meshes: Dictionary
@@ -50,7 +49,6 @@ func setup(game: GameSim) -> void:
 	_max_level = Scatter.level_for(planet, float(t.finest_chunk_m))
 	_grid = int(t.grid)
 	_split = float(t.split_factor)
-	_collision_range = float(t.collision_range_m)
 	_terrain_material.shader = preload("res://src/view/shaders/terrain.gdshader")
 	_water_material.shader = preload("res://src/view/shaders/water.gdshader")
 	_meshes = FloraMeshes.build_all()
@@ -64,6 +62,11 @@ func _exit_tree() -> void:
 
 
 ## True when nothing is left to build for the current view.
+## Mesh cells along one cube face edge at the finest level.
+func ground_cells() -> int:
+	return (1 << _max_level) * _grid
+
+
 func is_settled() -> bool:
 	# `_dirty` means new chunks arrived and the next, finer level is not queued yet.
 	return not _dirty and _pending.is_empty() and _queue.is_empty() and _cell_queue.is_empty()
@@ -93,14 +96,15 @@ func update(view_pos: DVec3, player_pos: DVec3) -> void:
 	_frame += 1
 	_integrate()
 	if _dirty or _shown_from == null or view_pos.distance_to(_shown_from) > REFRESH_M:
-		_select(view_pos, player_pos)
+		_select(view_pos)
 	_launch()
 	_forget()
 	_update_plants(player_pos)
 
 
 ## Choose which chunks to show and which to build next.
-func _select(view_pos: DVec3, player_pos: DVec3) -> void:
+func _select(view_pos: DVec3) -> void:
+	FrameLog.add("detail level checks", 1)
 	_dirty = false
 	_shown_from = view_pos.copy()
 	_queue.clear()
@@ -113,9 +117,6 @@ func _select(view_pos: DVec3, player_pos: DVec3) -> void:
 	for n: Vector4i in _chunks:
 		var c: Dictionary = _chunks[n]
 		c.node.visible = visible_set.has(n)
-		var solid: bool = n.y == _max_level and c.node.visible \
-				and c.center.distance_to(player_pos) < _collision_range
-		_set_collision(c, solid)
 	# Coarse chunks first so the planet never has holes, then nearest first.
 	# The keys are computed once; a sort with a callback was too slow here.
 	var keyed: Array = []
@@ -188,6 +189,7 @@ func _integrate() -> void:
 	while not _arrived.is_empty() and Time.get_ticks_usec() - start < INTEGRATE_BUDGET_US:
 		var data: Dictionary = _arrived.pop_front()
 		_dirty = true
+		FrameLog.add("chunks shown", 1)
 		var n: Vector4i = data.node
 		WorkerThreadPool.wait_for_task_completion(_pending[n])
 		_pending.erase(n)
@@ -202,8 +204,7 @@ func _integrate() -> void:
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(water)
 		add_child(node)
-		_chunks[n] = {"node": node, "center": data.center, "faces": data.faces,
-			"body": null, "used": _frame}
+		_chunks[n] = {"node": node, "center": data.center, "used": _frame}
 
 
 func _array_mesh(verts: PackedVector3Array, colors: PackedColorArray,
@@ -222,22 +223,6 @@ func _array_mesh(verts: PackedVector3Array, colors: PackedColorArray,
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
 	return mesh
-
-
-func _set_collision(chunk: Dictionary, wanted: bool) -> void:
-	if wanted and chunk.body == null:
-		var body := StaticBody3D.new()
-		var shape := ConcavePolygonShape3D.new()
-		shape.backface_collision = true
-		shape.set_faces(chunk.faces)
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		body.add_child(col)
-		chunk.node.add_child(body)
-		chunk.body = body
-	elif not wanted and chunk.body != null:
-		chunk.body.queue_free()
-		chunk.body = null
 
 
 func _forget() -> void:
@@ -332,6 +317,7 @@ func _drop_cell(cell: Vector4i) -> void:
 
 
 func _add_cell(cell: Vector4i, giant: bool) -> void:
+	FrameLog.add("plant cells built", 1)
 	var center := _center(cell)
 	var holder := Node3D.new()
 	holder.position = center.sub(origin).to_v3()

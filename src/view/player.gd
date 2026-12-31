@@ -7,11 +7,15 @@ const HALF_HEIGHT := 0.9
 ## A jump still works this long after the ground drops away under a step.
 const COYOTE_S := 0.15
 const FLOOR_PRESS := 0.5
+## The largest step down that the feet follow in one physics step.
+const SNAP_DOWN := 0.35
 
 var sim: GameSim
 var net: NetSession
 var creature_view: CreatureView
 var origin := DVec3.new()
+## Mesh cells along a cube face edge, so the feet match the drawn ground.
+var ground_cells := 0
 
 var mode := "walk"  # walk, climb, ride, ship
 var upos: DVec3
@@ -34,6 +38,7 @@ var _hop_speed := 0.0
 var _fall_speed := 0.0
 var _walk_phase := 0.0
 var _ground_left := 0.0
+var _on_ground := false
 var _warps := 0
 var gliding := false
 var _glider := Node3D.new()
@@ -195,12 +200,13 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	var flat := velocity - vertical
 	flat = flat.lerp(wish * speed, 1.0 - exp(-10.0 * dt))
 	var gravity := float(sim.planet.config.gravity)
-	_ground_left = COYOTE_S if is_on_floor() else maxf(0.0, _ground_left - dt)
+	var standing := _on_ground or is_on_floor()
+	_ground_left = COYOTE_S if standing else maxf(0.0, _ground_left - dt)
 	if swimming:
 		vertical = up * clampf((-1.0 - height) * 3.0, -1.0, 2.5)
 		if input.jump:
 			vertical = up * 2.5
-	elif is_on_floor():
+	elif standing:
 		# A small push into the ground. A speed that points up, even by a rounding
 		# error, stops the floor snap and throws the player into the air.
 		vertical = -up * FLOOR_PRESS
@@ -210,32 +216,49 @@ func _walk(dt: float, input: PlayerInput, p: Dictionary) -> void:
 		vertical = up * sqrt(2.0 * gravity * float(rules.jump_height_m))
 		_ground_left = 0.0
 	# Hold jump while falling to open the glider.
-	gliding = input.jump and not swimming and not is_on_floor() and velocity.dot(up) < -1.0 \
+	gliding = input.jump and not swimming and not standing and velocity.dot(up) < -1.0 \
 			and p.inventory.get("glider", 0) > 0
 	if gliding:
 		flat = flat.lerp(heading * float(rules.glide_speed), 1.0 - exp(-3.0 * dt))
 		vertical = -up * float(rules.glide_sink)
 	velocity = flat + vertical
 	_fall_speed = maxf(0.0, -velocity.dot(up))
-	var was_air := not is_on_floor()
-	var jumping := velocity.dot(up) > 0.1
+	var jumping := velocity.dot(up) > 0.5
 	move_and_slide()
-	# Follow the ground down a slope instead of flying off it.
-	if not was_air and not jumping and not swimming and not is_on_floor():
-		apply_floor_snap()
-	if was_air and is_on_floor() and _fall_speed > float(rules.safe_fall_speed):
-		net.request({"type": "fall", "speed": _fall_speed})
 	_sync_from_body()
-	# Safety net: never sink through the ground while chunks are loading.
-	var below := sim.planet.altitude(upos)
-	if below < -1.5:
-		upos = sim.planet.surface_point(upos.normalized(), 0.05)
-		position = upos.sub(origin).to_v3() + up * HALF_HEIGHT
-		velocity -= up * minf(0.0, velocity.dot(up))
+	_stand_on_terrain(standing and not jumping and not swimming)
+	if not standing and (_on_ground or is_on_floor()) and _fall_speed > float(rules.safe_fall_speed):
+		net.request({"type": "fall", "speed": _fall_speed})
 	_walk_phase += flat.length() * dt * 2.2
 	_pose(up, heading if flat.length() < 0.3 else flat.normalized(), dt)
 	if input.hold and p.stamina > 5.0:
 		_try_climb()
+
+
+## The terrain is not a physics shape. The player stands on the same triangles
+## that are drawn, which exist even before a chunk is loaded. Trunks and rocks
+## still use physics. `follow` keeps the feet down on a slope.
+func _stand_on_terrain(follow: bool) -> void:
+	var up := up_vector()
+	var ground: Dictionary = sim.planet.ground(upos.normalized(), ground_cells)
+	var above := upos.length() - float(ground.radius)
+	_on_ground = false
+	if above > (SNAP_DOWN if follow else 0.02):
+		return
+	var normal: Vector3 = ground.normal
+	var steep := normal.angle_to(up) > floor_max_angle
+	if steep and above > 0.0:
+		return
+	if steep:
+		# Push straight out of the slope, so a cliff cannot be walked up.
+		var out := normal * (-above * normal.dot(up))
+		position += out
+		velocity -= normal * minf(0.0, velocity.dot(normal))
+	else:
+		position -= up * above
+		velocity -= up * velocity.dot(up)
+		_on_ground = true
+	_sync_from_body()
 
 
 func _sync_from_body() -> void:

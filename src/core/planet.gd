@@ -72,6 +72,47 @@ func height(dir: DVec3) -> float:
 	return h
 
 
+## The drawn ground under a direction: the triangle of the finest terrain mesh.
+## `cells` is the number of mesh cells along one cube face edge. It returns
+## {"radius": distance from the planet center, "normal": Vector3}.
+## It needs no loaded chunk, so there is never a hole in the ground.
+func ground(dir: DVec3, cells: int) -> Dictionary:
+	var face := 0
+	var best := -INF
+	for f in 6:
+		var toward := dir.dot(_axis(FACES[f][0]))
+		if toward > best:
+			best = toward
+			face = f
+	var a := atan(dir.dot(_axis(FACES[face][1])) / best) * 4.0 / PI
+	var b := atan(dir.dot(_axis(FACES[face][2])) / best) * 4.0 / PI
+	var step := 2.0 / cells
+	var x := (a + 1.0) / step
+	var y := (b + 1.0) / step
+	var i := clampi(int(x), 0, cells - 1)
+	var j := clampi(int(y), 0, cells - 1)
+	# The same two triangles per cell as ChunkBuilder.
+	var lower := (x - i) + (y - j) <= 1.0
+	var p0 := _corner(face, i + 1, j, step)
+	var p1 := _corner(face, i, j, step) if lower else _corner(face, i + 1, j + 1, step)
+	var p2 := _corner(face, i, j + 1, step)
+	var normal := p1.sub(p0).to_v3().cross(p2.sub(p0).to_v3()).normalized()
+	var n := _axis(normal)
+	if n.dot(p0) < 0.0:
+		normal = -normal
+		n = _axis(normal)
+	return {"radius": n.dot(p0) / n.dot(dir), "normal": normal}
+
+
+func _corner(face: int, i: int, j: int, step: float) -> DVec3:
+	var d := face_direction(face, -1.0 + i * step, -1.0 + j * step)
+	return d.scaled(radius + height(d))
+
+
+static func _axis(v: Vector3) -> DVec3:
+	return DVec3.new(v.x, v.y, v.z)
+
+
 ## Continents, mountains and hills, before each biome shapes its own land.
 func base_height(dir: DVec3) -> float:
 	var p := Vector3(dir.x * radius, dir.y * radius, dir.z * radius)
