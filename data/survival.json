@@ -8,7 +8,7 @@
   "campfire_warm_m": 5, "cold_stamina_factor": 0.5,
   "glide_speed": 11.0, "glide_sink": 2.0, "return_hold_s": 10,
   "sprint_cost_per_s": 12, "climb_cost_per_s": 4, "stamina_regen_per_s": 20, "stamina_regen_delay_s": 1.0,
-  "walk_speed": 4.0, "run_speed": 7.0, "jump_height_m": 1.2, "swim_speed": 2.5, "climb_speed": 2.2,
+  "walk_speed": 3.0, "run_speed": 7.0, "jump_height_m": 1.2, "swim_speed": 2.5, "climb_speed": 2.2,
   "safe_fall_speed": 9.0, "fall_damage_per_mps": 8.0,
   "reach_m": 4.0, "station_range_m": 8.0, "ship_range_m": 14.0,
   "inventory_stack": 50,

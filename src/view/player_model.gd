@@ -13,11 +13,13 @@ const STILL_SPEED := 0.5
 ## The model's left side is -X and its right side is +X.
 const SIDES: Array[float] = [-1.0, 1.0]
 const SIDE_NAMES: Array[String] = ["L", "R"]
-## Meters of ground in one walk cycle: the game counts 2.2 radians per meter.
-const CYCLE_M := TAU / 2.2
-## How far a planted foot goes back under the body. The legs are short, so the
-## rest of each cycle the foot is in the air.
-const STANCE_M := 0.62
+## Meters of ground in one walk cycle and one run cycle. Each foot is planted for
+## 56% of a walk, so one foot is always down. A run has both feet in the air.
+const WALK_CYCLE_M := 1.25
+const RUN_CYCLE_M := TAU / 2.2
+## How far a planted foot goes back under the body. The legs are short.
+const WALK_STANCE_M := 0.70
+const RUN_STANCE_M := 0.62
 const GLOVE_SCALE := 0.65
 ## Where the middle of a step is, behind the origin.
 const STEP_MIDDLE_Z := 0.17
@@ -41,6 +43,11 @@ var _waist := -1
 var _gait := 0.0
 var _land_left := 0.0
 var _was_air := false
+
+
+## How far the walk phase goes per meter. A foot lands every half turn.
+static func phase_per_meter(running: bool) -> float:
+	return TAU / (RUN_CYCLE_M if running else WALK_CYCLE_M)
 
 
 ## The animation that fits what the player does.
@@ -166,10 +173,12 @@ func animate(dt: float, mode: String, speed: float, sprinting: bool, grounded: b
 
 ## Both legs and arms for a point in the walk cycle, `cycle` in turns.
 func _step_legs(cycle: float, running: bool) -> void:
-	var duty := STANCE_M / CYCLE_M
-	# The hips ride a little high, so the knees are less bent, and bob twice a cycle.
-	var bob := (0.07 if running else 0.035) * absf(sin(cycle * TAU))
-	_lift_hips((0.02 + bob) * _gait)
+	var length := RUN_CYCLE_M if running else WALK_CYCLE_M
+	var stance := RUN_STANCE_M if running else WALK_STANCE_M
+	var duty := stance / length
+	# The hips bob twice a cycle. In a run they ride a little higher.
+	var bob := (0.07 if running else 0.025) * absf(sin(cycle * TAU))
+	_lift_hips(((0.02 if running else 0.0) + bob) * _gait)
 	_skeleton.set_bone_pose_rotation(_waist, _skeleton.get_bone_pose_rotation(_waist)
 			* Quaternion(Vector3.RIGHT, (0.16 if running else 0.04) * _gait))
 	for i in 2:
@@ -178,11 +187,11 @@ func _step_legs(cycle: float, running: bool) -> void:
 		var foot := Vector3(rest.x * 0.85, rest.y, 0)
 		if u < duty:
 			# Planted: it goes back exactly as far as the body goes forward.
-			foot.z = STEP_MIDDLE_Z - STANCE_M * 0.5 + u * CYCLE_M
+			foot.z = STEP_MIDDLE_Z - stance * 0.5 + u * length
 		else:
 			var s := (u - duty) / (1.0 - duty)
-			foot.z = STEP_MIDDLE_Z + STANCE_M * (0.5 - smoothstep(0.0, 1.0, s))
-			foot.y += (0.34 if running else 0.2) * sin(PI * s)
+			foot.z = STEP_MIDDLE_Z + stance * (0.5 - smoothstep(0.0, 1.0, s))
+			foot.y += (0.34 if running else 0.14) * sin(PI * s)
 		foot = rest.lerp(foot, _gait)
 		_reach(_legs[i], _ankles[i], foot, Vector3(SIDES[i] * 0.1, 0, -1))
 		_place_foot(_legs[i], foot)

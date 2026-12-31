@@ -57,7 +57,7 @@ func _planted_speed(speed: float, running: bool) -> Array:
 	var worst := 0.0
 	var planted := 0
 	for i in 600:
-		phase += speed * dt * 2.2
+		phase += speed * dt * PlayerModel.phase_per_meter(running)
 		travelled += speed * dt
 		model.animate(dt, "walk", speed, running, true, false, false, phase, 0.0)
 		var boot := model.joint_position("Foot.L")
@@ -100,3 +100,35 @@ func test_the_hands_hold_the_glider() -> void:
 		var off := model.joint_position(side[0]).distance_to(grip)
 		check(off < 0.12, "%s is %.2f m from its grip" % [side[0], off])
 	model.free()
+
+
+## The part of a gait cycle in which each foot, and at least one foot, is down.
+func _ground_contact(speed: float, running: bool) -> Array:
+	var model := _model()
+	var dt := 1.0 / 120.0
+	var phase := 0.0
+	var left := 0
+	var right := 0
+	var any := 0
+	var total := 0
+	for i in 600:
+		phase += speed * dt * PlayerModel.phase_per_meter(running)
+		model.animate(dt, "walk", speed, running, true, false, false, phase, 0.0)
+		if i <= 60:
+			continue
+		var l := model.joint_position("Foot.L").y < 0.0305
+		var r := model.joint_position("Foot.R").y < 0.0305
+		left += int(l)
+		right += int(r)
+		any += int(l or r)
+		total += 1
+	model.free()
+	return [left / float(total), right / float(total), any / float(total)]
+
+
+func test_a_walk_always_has_a_foot_on_the_ground() -> void:
+	var walk := _ground_contact(3.0, false)
+	check(walk[0] > 0.5 and walk[1] > 0.5, "each foot is down %.0f%% and %.0f%% of a walk" % [walk[0] * 100, walk[1] * 100])
+	check(walk[2] > 0.99, "a foot is down %.0f%% of a walk" % (walk[2] * 100))
+	var run := _ground_contact(7.0, true)
+	check(run[2] > 0.3 and run[2] < 0.7, "a run has both feet in the air: %.0f%% down" % (run[2] * 100))
