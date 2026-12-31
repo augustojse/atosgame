@@ -33,6 +33,13 @@ Each region has one ground color, one giant color and one glow color. Values are
 - One sun with shadows. It is warm and orange near the horizon, and near white at noon.
 - Night is blue-green, never black. The player, the ground and the ship stay readable without a lamp.
 - At night a soft moon light comes from a low angle, and the ambient light is stronger than in a realistic night.
+- A weak second light comes from the other side, so steep walls are not black.
+- Glow blooms more at night than in the day.
+
+## Sky
+
+- Soft clouds cover about half of the sky. They move slowly with game time.
+- Clouds are white by day, rose at dusk and dark blue at night. They end when the ship leaves the air.
 - Camp fires are the only warm lamps at night. Warm light on the ground means safe.
 
 ## Fog
@@ -60,4 +67,4 @@ Screenshots that follow this guide: `production/qa/evidence/art-02-orrun.png`, `
 
 ## Not covered yet
 
-Clouds and weather (plan item A4), ground detail that moves in wind (A5), and the player model (A6).
+Weather, ground detail that moves in wind (A5), and the player model (A6).

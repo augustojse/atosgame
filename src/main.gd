@@ -24,6 +24,8 @@ var input_override: PlayerInput
 
 var _sun := DirectionalLight3D.new()
 var _moon := DirectionalLight3D.new()
+## A weak second night light from the other side, so steep walls are not black.
+var _fill := DirectionalLight3D.new()
 var _env := Environment.new()
 var _sky := ShaderMaterial.new()
 var _mouse := Vector2.ZERO
@@ -178,6 +180,8 @@ func _setup_sky() -> void:
 	add_child(_sun)
 	_moon.light_color = Color(0.80, 0.84, 0.92)
 	add_child(_moon)
+	_fill.light_color = Color(0.45, 0.55, 0.80)
+	add_child(_fill)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -479,12 +483,19 @@ func _update_sky() -> void:
 	_moon.look_at_from_position(Vector3.ZERO, -moon, zenith.cross(east).normalized())
 	_moon.light_energy = 0.7 * (1.0 - daylight) * (1.0 - space)
 	_moon.visible = _moon.light_energy > 0.01
+	var fill := (up * 0.25 - up.cross(zenith.cross(east)).normalized()).normalized()
+	_fill.look_at_from_position(Vector3.ZERO, -fill, up)
+	_fill.light_energy = 0.3 * (1.0 - daylight) * (1.0 - space)
+	_fill.visible = _fill.light_energy > 0.01
+	# Glow is stronger in the dark.
+	_env.glow_intensity = lerpf(0.8, 0.5, daylight)
 	_env.ambient_light_color = Color(0.34, 0.38, 0.52).lerp(Color(0.55, 0.65, 0.80), daylight)
 	_env.ambient_light_energy = lerpf(1.15, 0.75, daylight)
 	_env.fog_density = fog_density(sim.planet.altitude(player.upos), space)
 	_env.fog_light_color = Color(0.03, 0.04, 0.10).lerp(Color(0.48, 0.66, 0.76), daylight)
 	_sky.set_shader_parameter("up_dir", up)
 	_sky.set_shader_parameter("sun_dir", sun)
+	_sky.set_shader_parameter("drift", sim.clock)
 	_sky.set_shader_parameter("space", smoothstep(0.25, 1.0, space))
 
 
