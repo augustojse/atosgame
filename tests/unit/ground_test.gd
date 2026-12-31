@@ -28,7 +28,9 @@ func test_grass_is_near_the_player_and_gone_from_high_up() -> void:
 	var start := Time.get_ticks_usec()
 	var updates := 0
 	field.update(sim.ship_pos)
-	while not field.is_settled() and updates < 500:
+	# Worker threads compute the cells, so wait by the clock.
+	while not field.is_settled() and Time.get_ticks_usec() - start < 20_000_000:
+		OS.delay_msec(1)
 		field.update(sim.ship_pos)
 		updates += 1
 	var total_ms := (Time.get_ticks_usec() - start) / 1000.0
