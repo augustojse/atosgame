@@ -119,6 +119,7 @@ func _show(name: String) -> void:
 			_button("Tasks", func() -> void: _show("tasks"))
 			_button("Skills", func() -> void: _show("skills"))
 			_button("Creatures", func() -> void: _show("creatures"))
+			_button("Photo view", func() -> void: chosen.emit("photo", ""))
 			_button("Return to the ship", func() -> void: chosen.emit("return", ""))
 			_button("Settings", func() -> void: _show("settings"))
 			_button("Save and quit", func() -> void: chosen.emit("quit", ""))

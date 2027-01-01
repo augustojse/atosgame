@@ -153,3 +153,26 @@ func test_a_long_page_starts_at_the_top_and_can_scroll() -> void:
 	check(scroll.get_v_scroll_bar().max_value > scroll.size.y, "taller than the screen")
 	check_eq(scroll.scroll_vertical, 0, "from the top")
 	menu.queue_free()
+
+
+func test_the_photo_view_moves_its_own_camera_and_goes_back() -> void:
+	var game: Node3D = load("res://src/main.tscn").instantiate()
+	game.input_override = PlayerInput.new()
+	tree.root.add_child(game)
+	await frames(5)
+	var stood: DVec3 = game.player.upos.copy()
+	var clock: float = game.sim.clock
+	game._on_menu("photo", "")
+	game.input_override.move = Vector2(0, 1)
+	game.input_override.sprint = true
+	await frames(240)
+	check(game.photo.active and not game.hud.visible, "on, with no text")
+	check(game.photo.upos.distance_to(stood) > 10.0, "the camera moved")
+	check(game.photo.upos.distance_to(stood) < 60.0, "and it stays near")
+	check(game.player.upos.distance_to(stood) < 0.5, "the player did not")
+	check_eq(game.sim.clock, clock, "a solo world stops")
+	game.leave_photo()
+	check(not game.photo.active and game.hud.visible, "off")
+	check(game.get_viewport().get_camera_3d() == game.player.camera, "the camera of the player")
+	game.queue_free()
+	await frames(2)

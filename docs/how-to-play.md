@@ -146,6 +146,16 @@ Stars streak past you while the game builds the new world.
 | Boost thrusters | 6 ferrite plates, 1 ship part | The Lark flies 60 percent faster. |
 | Jump coil | 2 fuel cells, 2 ship parts | A flight to another star costs nothing. |
 
+## Photo view
+
+1. Press Esc.
+2. Select "Photo view".
+3. Move the camera with WASD, Space and Ctrl. Look with the mouse.
+4. Press E to save a picture. The screen shows the file path.
+5. Press Esc to return.
+
+The text is hidden. In solo play the world stops.
+
 ## The Long Garden (long-term goal)
 
 1. Fly to a world of another star.
