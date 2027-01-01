@@ -327,12 +327,14 @@ func _map_rows() -> Array:
 	var p: Dictionary = sim.players[net.local_id()]
 	rows.append({"text": "You have %d fuel cells. A flight to another star uses 1." \
 			% sim.count(net.local_id(), "fuel_cell")})
+	if sim.modules.has("coil"):
+		rows[0] = {"text": "The jump coil is fitted. A flight to another star is free."}
 	for system: Dictionary in Galaxy.systems():
 		if system.has("rare") and not Galaxy.rare_open(p.garden) and sim.world != Galaxy.rare_world():
 			continue
 		rows.append({"text": system.name if system.has("rare") else "The %s system" % system.name})
 		for world: Dictionary in system.worlds:
-			var price := Galaxy.cost(sim.world, world.id)
+			var price := sim.flight_price(world.id)
 			var here: bool = world.id == sim.world
 			rows.append({"text": "%s%s" % [world.name, " (you are here)" if here
 					else " (1 fuel cell)" if not price.is_empty() else ""],
@@ -471,6 +473,19 @@ func _inventory_rows() -> Array:
 		var info: Dictionary = sim.items.repairs[part]
 		rows.append({"text": "   %s: %s" % [info.name,
 				"repaired" if sim.repaired.has(part) else "needs " + GameMenu.cost_text(info)]})
+	var near_ship: bool = p.pos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
+	for module: String in sim.items.modules:
+		var info: Dictionary = sim.items.modules[module]
+		if sim.modules.has(module):
+			rows.append({"text": "   %s: fitted" % info.name})
+			continue
+		var why := "" if near_ship else "stand near the Lark"
+		for item: String in info.cost:
+			if sim.count(id, item) < int(info.cost[item]):
+				why = "not enough materials"
+		rows.append({"text": "Fit %s  (%s)%s" % [info.name, GameMenu.cost_text(info),
+				"" if why == "" else " - " + why], "command": "fit", "argument": module,
+				"open": why == ""})
 	return rows
 
 
@@ -633,6 +648,8 @@ func _on_menu(command: String, argument: String) -> void:
 				sim.add_player(net.local_id())
 				player.spawn(sim.players[net.local_id()].pos, sim.ship_pos)
 			_close_menu()
+		"fit":
+			net.request({"type": "fit", "module": argument})
 		"learn":
 			net.request({"type": "learn", "talent": argument})
 		"respec":

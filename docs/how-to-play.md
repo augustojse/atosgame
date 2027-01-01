@@ -135,6 +135,17 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 
 Stars streak past you while the game builds the new world.
 
+## Ship modules
+
+1. Get ship parts. The crates of the wrecked ship hold 2. Each new garden stone gives 1.
+2. Stand beside the Lark.
+3. Press Tab and select "Fit" for a module.
+
+| Module | Cost | Result |
+|---|---|---|
+| Boost thrusters | 6 ferrite plates, 1 ship part | The Lark flies 60 percent faster. |
+| Jump coil | 2 fuel cells, 2 ship parts | A flight to another star costs nothing. |
+
 ## The Long Garden (long-term goal)
 
 1. Fly to a world of another star.
