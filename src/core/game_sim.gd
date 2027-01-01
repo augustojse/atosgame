@@ -111,6 +111,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 		weather_data.rain_chance = 0.0
 		weather_data.storm_chance = 0.0
 	weather = Weather.new(weather_data, planet)
+	weekly = Weekly.new(GameData.load_json("weekly"))
 	wildlife = Wildlife.new(planet, GameData.load_json("wildlife"), regions)
 	study.data = study.data.duplicate(true)
 	study.data.species.merge(wildlife.journal())
@@ -158,6 +159,9 @@ func is_night_at(pos: DVec3) -> bool:
 
 ## The modules fitted to the Lark, ids of items.modules.
 var modules: Array = []
+var weekly: Weekly
+## The week number for the weekly goals. The game sets it from the date.
+var week := 0
 ## What the crew members carry to this world, by their computer.
 var guests: Dictionary = {}
 
@@ -175,7 +179,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0, "garden": [],
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0, "garden": [], "weekly": {},
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -555,6 +559,7 @@ func _harvest(id: int, p: Dictionary, item_id: String) -> bool:
 	harvested[item_id] = clock + skills.value(p, "respawn", float(info.respawn_days)) \
 			* float(planet.config.day_length_s)
 	event.emit(id, "+%d %s" % [amount, info.item])
+	_count_week(id, p, "gather:" + info.item, amount)
 	_learn_by(id, p, "harvest", "harvest", "harvest:" + node.kind)
 	return true
 
@@ -573,6 +578,7 @@ func _craft(id: int, p: Dictionary, recipe: String) -> bool:
 	_pay(p, r.cost)
 	_give(p, recipe, 1)
 	event.emit(id, "Crafted: %s." % r.name)
+	_count_week(id, p, "craft", 1)
 	return true
 
 
@@ -586,6 +592,7 @@ func _build(id: int, p: Dictionary, kind: String) -> bool:
 	_pay(p, info.cost)
 	buildings.append({"kind": kind, "pos": planet.surface_point(dir)})
 	event.emit(id, "Built: %s." % info.name)
+	_count_week(id, p, "build", 1)
 	return true
 
 
@@ -601,7 +608,10 @@ func _place(id: int, p: Dictionary, kind: String, spot: Dictionary) -> bool:
 		event.emit(id, why)
 		return false
 	_pay(p, building.data.pieces[kind].cost)
-	return building.place(kind, spot)
+	if not building.place(kind, spot):
+		return false
+	_count_week(id, p, "build", 1)
+	return true
 
 
 func _unplace(id: int, p: Dictionary, spot: Dictionary) -> bool:
@@ -820,6 +830,7 @@ func _fish(id: int, p: Dictionary) -> bool:
 		event.emit(id, "You cannot carry more fish.")
 	else:
 		event.emit(id, "You caught a fish.")
+		_count_week(id, p, "fish", 1)
 		_learn_by(id, p, "harvest", "harvest", "harvest:fish")
 	return true
 
@@ -887,6 +898,15 @@ func ship_flight() -> Dictionary:
 ## What a flight to `to` takes from the pack of the pilot.
 func flight_price(to: String) -> Dictionary:
 	return {} if modules.has("coil") else Galaxy.cost(world, to)
+
+
+## Count toward the weekly goals, and give the reward of one that completes.
+func _count_week(id: int, p: Dictionary, key: String, amount: int) -> void:
+	for goal: Dictionary in weekly.count(p, week, key, amount):
+		for item: String in goal.reward:
+			# A full pack still gets the reward.
+			p.inventory[item] = int(p.inventory.get(item, 0)) + int(goal.reward[item])
+		event.emit(id, "Weekly goal done: %s. You get %s." % [goal.text, Village.list(goal.reward)])
 
 
 func _loot(id: int, p: Dictionary, crate: int) -> bool:
@@ -1030,6 +1050,7 @@ func _scan(id: int, p: Dictionary, species: String) -> bool:
 			or distance_to_species(species, p.pos) > float(study.data.scan_m):
 		return false
 	Study.entry(p, species).seen = true
+	_count_week(id, p, "scan", 1)
 	event.emit(id, "Scanned: %s. Stay near it and watch." % study.data.species[species].name)
 	return true
 
@@ -1332,7 +1353,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
 	return {"world": world, "burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
-		"repaired": repaired.duplicate(), "modules": modules.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
+		"repaired": repaired.duplicate(), "week": week, "modules": modules.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
 
@@ -1372,10 +1393,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted", "bite_at", "garden"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted", "bite_at", "garden", "weekly"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0, "garden": []}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0, "garden": [], "weekly": {}}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]
@@ -1391,6 +1412,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 		buildings.append({"kind": b[0], "pos": DVec3.from_array(b[1])})
 	repaired = s.repaired.duplicate()
 	modules = s.get("modules", []).duplicate()
+	week = int(s.get("week", week))
 	pods_ready.assign(s.pods)
 	# A pilot keeps the ship where they fly it.
 	var flying: bool = players.has(own_id) and players[own_id].in_ship

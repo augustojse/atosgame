@@ -1,0 +1,13 @@
+{
+  "per_week": 3,
+  "goals": [
+    {"key": "gather:stone",   "need": 30, "text": "Gather 30 stone",            "reward": {"fuel_cell": 1}},
+    {"key": "gather:fiber",   "need": 45, "text": "Gather 45 fiber",            "reward": {"roast_bulbfruit": 4}},
+    {"key": "gather:glowsap", "need": 20, "text": "Gather 20 glowsap",          "reward": {"fuel_cell": 2}},
+    {"key": "gather:ferrite", "need": 18, "text": "Gather 18 ferrite",          "reward": {"ferrite_plate": 4}},
+    {"key": "fish",           "need": 3,  "text": "Catch 3 fish",               "reward": {"ship_part": 1}},
+    {"key": "craft",          "need": 8,  "text": "Make 8 things",              "reward": {"ferrite_plate": 3}},
+    {"key": "build",          "need": 6,  "text": "Build or place 6 things",    "reward": {"reedwood": 12}},
+    {"key": "scan",           "need": 2,  "text": "Scan 2 new kinds of animal", "reward": {"ship_part": 1}}
+  ]
+}
