@@ -9,6 +9,10 @@
     "kelp":     {"item": "fiber",    "yield": 4, "tool": "",       "respawn_days": 1},
     "reefbulb": {"item": "glowsap",  "yield": 3, "tool": "",       "respawn_days": 2}
   },
+  "found": {
+    "stone": "grey rocks", "fiber": "yellow grass", "reedwood": "tall brown stalks",
+    "ferrite": "rocks with orange spikes", "glowsap": "plants with green lights"
+  },
   "recipes": {
     "cutter":        {"name": "Cutter",        "cost": {"stone": 3, "fiber": 4},       "station": ""},
     "flask":         {"name": "Flask",         "cost": {"fiber": 6, "reedwood": 2},    "station": ""},

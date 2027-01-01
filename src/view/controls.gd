@@ -85,6 +85,14 @@ static func label(action: String, pad: bool) -> String:
 	return spec[3] if pad and spec[2] >= 0 else spec[1]
 
 
+## Put the names of the keys or buttons into a text with "{use}" and so on.
+static func fill(text: String, pad: bool) -> String:
+	var names := {}
+	for action: String in BUTTONS:
+		names[action] = label(action, pad)
+	return text.format(names)
+
+
 static func help_text(pad: bool) -> String:
 	if pad:
 		return "Left stick move, right stick look, press left stick sprint\n" \

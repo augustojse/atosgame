@@ -81,6 +81,8 @@ Three old survey beacons tell the first chapter. Each one is a stone with a tall
 1. Press Esc (Start), then choose "Tasks". It shows the distance and the side of the next beacon.
 2. Go to the stone and press E.
 
+The top line on the screen always shows your next goal and what you still need. The village, the weekly goals and the counts appear on the "Tasks" page after you make the cutter.
+
 The "Tasks" page keeps the logs that you read, and counts your landmarks and creature friends.
 
 ## Long trips

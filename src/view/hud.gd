@@ -107,10 +107,7 @@ func update(dt: float, sim: GameSim, id: int, prompt: String, speed: float, pad:
 	_bars.air.max_value = float(sim.rules.air_s)
 	_bars.air.value = p.air
 	_bars.air.get_parent().visible = p.air < float(sim.rules.air_s)
-	_goal.text = sim.objective(id)
-	if pad:
-		# The goals name keys, and a gamepad has other buttons.
-		_goal.text = _goal.text.replace("(E)", "(X)").replace("hold E", "hold X")
+	_goal.text = Controls.fill(sim.objective(id), pad)
 	var alt := sim.planet.altitude(p.pos)
 	var lines := "%s, %s   %s   altitude %d m" % [sim.planet.config.name,
 			sim.regions.data.regions[int(p.region)].name,
