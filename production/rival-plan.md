@@ -115,6 +115,15 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 - [ ] **U16.** More than 4 players, only after a bot test passes at 8. Was D4.
 - [ ] **U17.** Move slow code to C++ only where A1 reports show a need. Was C7.
 
+Next ideas from the named updates (added 2027-01-01). None of them needs digging or PC results to start. The order is Claude's pick.
+
+- [ ] **U18. Ship upgrades** (Synthesis, Orbital, Voyagers): modules from wrecks and far worlds, such as a longer star jump or a heat shield. Done when 2 modules change what the Lark can do.
+- [ ] **U19. A trade station** (Cosmos, NEXT): one station above a world, where surplus items buy parts that are hard to find. No money system and no alliances.
+- [ ] **U20. A giant that behaves differently** (Worlds, Origins): one kind that walks in the sea or flies slowly, with its own way up. Closes the open part of U7.
+- [ ] **U21. Large sea animals** (The Abyss): one large, calm swimmer to follow and study.
+- [ ] **U22. A photo view** (Foundation and later): hide the text, free the camera, save a picture. It also makes the daily update easier to show.
+- [ ] **U23. Weekly goals** (Expeditions): a short list of goals from the date, with a small reward. No server and no events.
+
 ### How each update maps
 
 Source: the [update table on Wikipedia](https://en.wikipedia.org/wiki/No_Man%27s_Sky) (39 entries when read).
