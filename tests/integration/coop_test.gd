@@ -248,3 +248,33 @@ func test_a_joined_player_sees_the_messages_of_the_host() -> void:
 		net.close()
 		net.get_parent().queue_free()
 	await frames(2)
+
+
+func test_the_crew_follows_the_host_to_another_world() -> void:
+	var host := _peer("FlyHost")
+	var client := _peer("FlyClient")
+	host.sim = GameSim.create("vesh")
+	check_eq(host.host(PORT + 1), OK, "host")
+	host.sim.add_player(1)
+	var heard := []
+	client.moved.connect(func(world: String) -> void: heard.append(world))
+	client.identity = "b".repeat(32)
+	check_eq(client.join("127.0.0.1", PORT + 1), OK, "join")
+	client.sim.add_player(client.local_id())
+	await _wait(1.5)
+	check_eq(heard, ["vesh"], "a client on another world is told where the host is")
+	client.close()
+	# The same computer joins again, on the right world, with its things.
+	host.sim.guests = {"b".repeat(32): {"inventory": {"stone": 7}}}
+	var again := _peer("FlyClient2")
+	again.sim = GameSim.create("vesh")
+	again.identity = "b".repeat(32)
+	check_eq(again.join("127.0.0.1", PORT + 1), OK, "join again")
+	var id := again.local_id()
+	again.sim.add_player(id)
+	await _wait(1.5)
+	check(host.sim.players.has(id), "in")
+	check_eq(host.sim.players[id].inventory, {"stone": 7}, "the pack came along")
+	check(host.sim.guests.is_empty(), "given once")
+	for net: NetSession in [host, again]:
+		net.close()
