@@ -32,6 +32,7 @@ var rain_view := RainView.new()
 var village_view := VillageView.new()
 var wreck_view := WreckView.new()
 var ruin_view := RuinView.new()
+var photo := PhotoView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -161,6 +162,7 @@ func _ready() -> void:
 	if sim.world == Galaxy.rare_world():
 		ruin_view.setup(sim.planet, sim.story.places[0], origin)
 	add_child(ruin_view)
+	add_child(photo)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -650,6 +652,11 @@ func _on_menu(command: String, argument: String) -> void:
 			_close_menu()
 		"fit":
 			net.request({"type": "fit", "module": argument})
+		"photo":
+			_close_menu()
+			build_mode = false
+			hud.visible = false
+			photo.start(sim.planet, player.camera, origin)
 		"learn":
 			net.request({"type": "learn", "talent": argument})
 		"respec":
@@ -766,9 +773,16 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func leave_photo() -> void:
+	photo.stop(player.camera)
+	hud.visible = true
+
+
 ## Tab and B open and close their pages. The menu would use Tab for itself, so
 ## this comes before it.
 func _page_key(event: InputEvent) -> bool:
+	if photo.active:
+		return false
 	for pair: Array in [["inventory", "inventory"], ["build", "build"]]:
 		if not event.is_action_pressed(pair[0]):
 			continue
@@ -790,6 +804,10 @@ func _page_key(event: InputEvent) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if photo.active and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		leave_photo()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause") or (menu.is_open() and event.is_action_pressed("ui_cancel")):
 		if not menu.is_open():
 			_open_menu()
@@ -836,7 +854,13 @@ func _physics_process(dt: float) -> void:
 		sim.add_player(id)
 	var input := input_override if input_override != null else _read_input()
 	# The menu stops a game for one player. A co-op world goes on.
-	if not menu.is_open() or net.active:
+	if photo.active:
+		photo.step(dt, input, origin)
+		if input.use_pressed:
+			photo.take()
+		if net.active and not net.is_client():
+			sim.tick(dt)
+	elif not menu.is_open() or net.active:
 		player.step(dt, input)
 		if not net.is_client():
 			sim.tick(dt)
@@ -879,7 +903,7 @@ func _teach(input: PlayerInput) -> void:
 func _process(dt: float) -> void:
 	var mark := Time.get_ticks_usec()
 	var frame_mark := mark
-	var view := origin.add_v3(player.camera.global_position)
+	var view := origin.add_v3(get_viewport().get_camera_3d().global_position)
 	mark = Time.get_ticks_usec()
 	planet_view.update(view, player.upos)
 	FrameLog.time("terrain ms", mark)
