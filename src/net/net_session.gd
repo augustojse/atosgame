@@ -30,6 +30,7 @@ func host(port: int = PORT) -> Error:
 	var err := peer.create_server(port, MAX_PLAYERS - 1)
 	if err != OK:
 		return err
+	_compress(peer)
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -45,12 +46,19 @@ func join(to: String, port: int = PORT) -> Error:
 	if err != OK:
 		return err
 	address = to
+	_compress(peer)
 	multiplayer.multiplayer_peer = peer
 	multiplayer.server_disconnected.connect(_on_lost.bind(true))
 	multiplayer.connection_failed.connect(_on_lost.bind(false))
 	multiplayer.connected_to_server.connect(_on_connected)
 	active = true
 	return OK
+
+
+## The state is mostly the same text and numbers each time, so it packs well.
+## Both ends must use the same method.
+func _compress(peer: ENetMultiplayerPeer) -> void:
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 
 
 ## The host flies to another world, so every client must go there too.

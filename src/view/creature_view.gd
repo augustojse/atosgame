@@ -274,7 +274,11 @@ func _home(leg: Dictionary) -> DVec3:
 		local = Vector3(leg.side * HIP_X, 0, leg.z)
 	var p := creature.pos.add_v3(basis * local)
 	var dir := p.normalized()
-	return dir.scaled(creature.planet.radius + creature.planet.height(dir))
+	var ground := creature.planet.height(dir)
+	if creature.floats():
+		# Over deep water the tendrils end near the surface, so the climb stays short.
+		ground = maxf(ground, -0.5)
+	return dir.scaled(creature.planet.radius + ground)
 
 
 func update(dt: float, origin: DVec3, look_target: DVec3) -> void:

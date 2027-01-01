@@ -14,7 +14,7 @@ func test_the_giant_of_vesh_floats_and_can_still_be_climbed() -> void:
 	view.update(0.016, sim.creature.pos, sim.creature.pos)
 	for i in view.feet.size():
 		var foot: DVec3 = view.feet[i]
-		check_near(foot.length() - sim.planet.radius, sim.planet.height(foot.normalized()), 0.01,
+		check_near(foot.length() - sim.planet.radius, maxf(sim.planet.height(foot.normalized()), -0.5), 0.01,
 				"a tendril touches the ground")
 		var top := sim.creature.to_universe(view.leg_top(i))
 		var climb := foot.distance_to(top)

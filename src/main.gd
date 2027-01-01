@@ -428,11 +428,12 @@ func _creature_rows() -> Array:
 		var info: Dictionary = sim.study.data.species[species]
 		if not Study.seen(p, species):
 			# One line for all of them, below.
-			if not species.contains("wild"):
+			# A world with no deep water has no swimmer to look for.
+			if not species.contains("wild") and (species != "swimmer" or sim.swimmer.lives()):
 				unknown += 1
 				if species == "hopper" and herd_place() != "":
 					hints.append("   A herd grazes on the yellow ground, %s." % herd_place())
-				if species == "swimmer" and sim.swimmer.lives():
+				if species == "swimmer":
 					hints.append("   Something large swims in deep water, %s." % place_from_here(sim.swimmer.pos(sim.clock)))
 			continue
 		rows.append("%s. %s" % [info.name, info.about])
