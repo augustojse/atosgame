@@ -169,6 +169,15 @@ A large, calm swimmer lives in deep water. Press Esc, then "Tasks", to see where
 
 Then you do not lose air near it.
 
+## The floating giant of Vesh
+
+The Orrun of Vesh floats above the ground. Long tendrils hang below it.
+
+1. Walk to a tendril.
+2. Hold E to climb it.
+
+The climb is long. Start with full stamina.
+
 ## Photo view
 
 1. Press Esc.

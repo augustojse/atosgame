@@ -587,7 +587,10 @@ func _scan_target() -> String:
 			continue
 		for at: DVec3 in sim.positions(species):
 			# The Orrun fills the view, so a wider look finds it.
-			var lift := at.normalized().to_v3() * (12.0 if species == "orrun" else 0.8)
+			var height := 12.0 if species == "orrun" else 0.8
+			if species == "orrun" and sim.creature.floats():
+				height = sim.creature.body_origin().length() - at.length()
+			var lift := at.normalized().to_v3() * height
 			var to := at.sub(origin).to_v3() + lift - player.camera.global_position
 			var dot := look.dot(to.normalized()) + (0.2 if species == "orrun" else 0.0)
 			if dot > aim:
@@ -1050,6 +1053,8 @@ func _context(input: PlayerInput) -> void:
 			action = {"type": "talk", "person": person}
 		elif creature_view.nearest_leg(player.upos)[0] <= float(sim.creature_config.climb_range_m):
 			prompt = "Hold %s: climb the %s" % [use, sim.creature_config.name]
+			if sim.creature.floats():
+				prompt = "Hold %s: climb a tendril of the %s" % [use, sim.creature_config.name]
 		elif sim.pack_near(player.upos) >= 0:
 			prompt = "%s: take your pack" % use
 			action = {"type": "take_pack"}
