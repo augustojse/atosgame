@@ -32,5 +32,11 @@
     "hull":      {"name": "Hull",      "cost": {"ferrite_plate": 10}},
     "engines":   {"name": "Engines",   "cost": {"fuel_cell": 6}},
     "lift_core": {"name": "Lift core", "cost": {"skyseed": 3}}
+  },
+  "modules": {
+    "boost": {"name": "Boost thrusters", "cost": {"ferrite_plate": 6, "ship_part": 1},
+      "about": "the Lark flies 60 percent faster", "speed": 1.6},
+    "coil":  {"name": "Jump coil", "cost": {"fuel_cell": 2, "ship_part": 2},
+      "about": "a flight to another star costs nothing", "speed": 1.0}
   }
 }

@@ -377,7 +377,7 @@ func _fly(dt: float, input: PlayerInput, p: Dictionary) -> void:
 	ship_forward = heading.rotated(right.normalized(), pitch)
 	var wish := ship_forward * input.move.y + right * input.move.x
 	wish += up * (float(input.jump) - float(input.down))
-	var result := Flight.step(sim.planet, sim.flight_config, upos, ship_velocity, wish, dt)
+	var result := Flight.step(sim.planet, sim.ship_flight(), upos, ship_velocity, wish, dt)
 	upos = result.pos
 	ship_velocity = result.velocity
 	position = upos.sub(origin).to_v3() + up * HALF_HEIGHT

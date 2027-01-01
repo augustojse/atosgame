@@ -17,7 +17,7 @@ static func pack(sim: GameSim, id: int) -> Dictionary:
 	var bag := {}
 	for key: String in CARRIED:
 		bag[key] = p[key].duplicate(true) if p[key] is Dictionary or p[key] is Array else p[key]
-	return {"player": bag, "repaired": sim.repaired.duplicate(true), "clock": sim.clock}
+	return {"player": bag, "repaired": sim.repaired.duplicate(true), "modules": sim.modules.duplicate(), "clock": sim.clock}
 
 
 ## Put the player in the ship, high over the camp of this world.
@@ -26,6 +26,7 @@ static func arrive(sim: GameSim, id: int, bag: Dictionary) -> void:
 	for key: String in bag.player:
 		p[key] = bag.player[key]
 	sim.repaired = bag.repaired
+	sim.modules = bag.get("modules", [])
 	sim.clock = bag.clock
 	p.in_ship = true
 	p.riding = false

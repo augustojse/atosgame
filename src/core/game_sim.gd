@@ -156,6 +156,8 @@ func is_night_at(pos: DVec3) -> bool:
 	return sun_direction().dot(pos.normalized().to_v3()) < -0.05
 
 
+## The modules fitted to the Lark, ids of items.modules.
+var modules: Array = []
 ## What the crew members carry to this world, by their computer.
 var guests: Dictionary = {}
 
@@ -468,6 +470,8 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _adopt(id, p)
 		"fish":
 			return _fish(id, p)
+		"fit":
+			return _fit(id, p, String(action.get("module", "")))
 		"strike":
 			return _strike(id, p)
 		"loot":
@@ -851,6 +855,40 @@ func has_looted(p: Dictionary, crate: int) -> bool:
 	return p.looted.has(crate) or p.looted.has(float(crate))
 
 
+## Put a module into the Lark. The player stands beside it.
+func _fit(id: int, p: Dictionary, module: String) -> bool:
+	if not items.modules.has(module) or modules.has(module):
+		return false
+	if p.in_ship or p.pos.distance_to(ship_pos) > float(rules.ship_range_m):
+		event.emit(id, "Stand beside the Lark to fit a module.")
+		return false
+	var info: Dictionary = items.modules[module]
+	if not _can_pay(p, info.cost):
+		return false
+	_pay(p, info.cost)
+	modules.append(module)
+	event.emit(id, "%s fitted: %s." % [info.name, info.about])
+	return true
+
+
+## The flight numbers of data/flight.json, with what the modules change.
+func ship_flight() -> Dictionary:
+	var faster := 1.0
+	for module: String in modules:
+		faster *= float(items.modules[module].speed)
+	if faster == 1.0:
+		return flight_config
+	var out := flight_config.duplicate()
+	for key in ["atmosphere_speed", "space_speed", "atmosphere_climb_speed", "space_climb_speed"]:
+		out[key] = float(out[key]) * faster
+	return out
+
+
+## What a flight to `to` takes from the pack of the pilot.
+func flight_price(to: String) -> Dictionary:
+	return {} if modules.has("coil") else Galaxy.cost(world, to)
+
+
 func _loot(id: int, p: Dictionary, crate: int) -> bool:
 	if crate < 0 or crate >= wreck.crates.size() or has_looted(p, crate) \
 			or p.pos.distance_to(wreck.crates[crate]) > float(wreck.data.open_m):
@@ -916,7 +954,7 @@ func can_travel(id: int) -> bool:
 
 ## Take what a flight to `to` uses. False when the pack does not have it.
 func pay_flight(id: int, to: String) -> bool:
-	var price := Galaxy.cost(world, to)
+	var price := flight_price(to)
 	if not can_travel(id) or to == world or not Galaxy.exists(to) or not _can_pay(players[id], price):
 		return false
 	if to == Galaxy.rare_world() and not Galaxy.rare_open(players[id].garden):
@@ -955,6 +993,8 @@ func _read(id: int, p: Dictionary, beacon: int) -> bool:
 	if world != Travel.HOME and not p.garden.has(world):
 		var was_open := Galaxy.rare_open(p.garden)
 		p.garden.append(world)
+		_give(p, "ship_part", 1)
+		event.emit(id, "A ship part lies at the foot of the stone.")
 		if not was_open and Galaxy.rare_open(p.garden):
 			event.emit(id, "A new star is on your star map: the dead star.")
 	return true
@@ -1292,7 +1332,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
 	return {"world": world, "burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
-		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
+		"repaired": repaired.duplicate(), "modules": modules.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
 
@@ -1350,6 +1390,7 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for b in s.buildings:
 		buildings.append({"kind": b[0], "pos": DVec3.from_array(b[1])})
 	repaired = s.repaired.duplicate()
+	modules = s.get("modules", []).duplicate()
 	pods_ready.assign(s.pods)
 	# A pilot keeps the ship where they fly it.
 	var flying: bool = players.has(own_id) and players[own_id].in_ship

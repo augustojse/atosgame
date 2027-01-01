@@ -117,7 +117,7 @@ Items that were C3 to D4 are now inside this list. Each U item opens when **P** 
 
 Next ideas from the named updates (added 2027-01-01). None of them needs digging or PC results to start. The order is Claude's pick.
 
-- [ ] **U18. Ship upgrades** (Synthesis, Orbital, Voyagers): modules from wrecks and far worlds, such as a longer star jump or a heat shield. Done when 2 modules change what the Lark can do.
+- [x] **U18. Ship upgrades** (Synthesis, Orbital, Voyagers): modules from wrecks and far worlds, such as a longer star jump or a heat shield. Done when 2 modules change what the Lark can do. Done 2027-01-01: boost thrusters and jump coil (`tests/unit/module_test.gd`). No heat shield. Person check: flight with the boost.
 - [ ] **U19. A trade station** (Cosmos, NEXT): one station above a world, where surplus items buy parts that are hard to find. No money system and no alliances.
 - [ ] **U20. A giant that behaves differently** (Worlds, Origins): one kind that walks in the sea or flies slowly, with its own way up. Closes the open part of U7.
 - [ ] **U21. Large sea animals** (The Abyss): one large, calm swimmer to follow and study.
