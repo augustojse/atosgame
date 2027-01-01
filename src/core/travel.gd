@@ -6,7 +6,7 @@ extends RefCounted
 const HOME := "teyra"
 ## What a player takes to another world.
 const CARRIED := ["inventory", "xp", "talents", "recent", "study", "health", "stamina", "water",
-		"food", "flask", "water_grace", "food_grace", "deaths", "glided", "reached_orbit", "garden"]
+		"food", "flask", "water_grace", "food_grace", "deaths", "glided", "reached_orbit", "garden", "weekly"]
 ## Metres above the ground where the ship arrives.
 const ARRIVE_M := 1800.0
 

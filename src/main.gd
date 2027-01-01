@@ -520,6 +520,11 @@ func _task_rows() -> Array:
 		rows.append("A wrecked cargo ship: a red light, %s. %d of %d crates opened." % [
 				place_from_here(sim.wreck.centre), p.looted.size(), sim.wreck.crates.size()])
 		rows.append("")
+	rows.append("Goals of this week:")
+	for goal: Dictionary in sim.weekly.goals(sim.week):
+		rows.append("   %s: %d of %d. Reward: %s." % [goal.text,
+				Weekly.progress(p, sim.week, goal.key), goal.need, Village.list(goal.reward)])
+	rows.append("")
 	var stars := Galaxy.stars_read(p.garden)
 	rows.append("The Long Garden: stones read under %d of %d stars." % [stars,
 			int(GameData.load_json("galaxy").systems)])
@@ -863,6 +868,7 @@ func _physics_process(dt: float) -> void:
 	elif not menu.is_open() or net.active:
 		player.step(dt, input)
 		if not net.is_client():
+			sim.week = Weekly.week_of(Time.get_unix_time_from_system())
 			sim.tick(dt)
 		_context(input)
 		_hotkeys()

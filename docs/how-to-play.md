@@ -146,6 +146,10 @@ Stars streak past you while the game builds the new world.
 | Boost thrusters | 6 ferrite plates, 1 ship part | The Lark flies 60 percent faster. |
 | Jump coil | 2 fuel cells, 2 ship parts | A flight to another star costs nothing. |
 
+## Weekly goals
+
+Press Esc, then "Tasks". You see 3 goals for this week. Each goal gives a small reward when you complete it. New goals start each Thursday (UTC).
+
 ## Photo view
 
 1. Press Esc.

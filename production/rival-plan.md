@@ -122,7 +122,7 @@ Next ideas from the named updates (added 2027-01-01). None of them needs digging
 - [ ] **U20. A giant that behaves differently** (Worlds, Origins): one kind that walks in the sea or flies slowly, with its own way up. Closes the open part of U7.
 - [ ] **U21. Large sea animals** (The Abyss): one large, calm swimmer to follow and study.
 - [x] **U22. A photo view** (Foundation and later): hide the text, free the camera, save a picture. It also makes the daily update easier to show. Done 2027-01-01: Esc, then "Photo view" (`view/photo_view.gd`, `production/qa/evidence/photo-view.png`). Not tried with a gamepad.
-- [ ] **U23. Weekly goals** (Expeditions): a short list of goals from the date, with a small reward. No server and no events.
+- [x] **U23. Weekly goals** (Expeditions): a short list of goals from the date, with a small reward. No server and no events. Done 2027-01-01: 3 goals per week on the Tasks page (`data/weekly.json`, `tests/unit/weekly_test.gd`).
 
 ### How each update maps
 
