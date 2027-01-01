@@ -3,6 +3,17 @@
   "home": {"name": "Atos", "worlds": ["teyra", "vesh"]},
   "systems": 3, "worlds_per_system": 2,
   "rare": {"name": "The dead star", "world": "nhal"},
+  "shapes": [
+    {"name": "islands", "set": {"land_bias": -0.08, "continent_wavelength_m": 1100, "continent_height_m": 110,
+      "mountain_height_m": 140, "canyon_depth_m": 40}},
+    {"name": "high ranges", "set": {"land_bias": 0.2, "mountain_wavelength_m": 650, "mountain_height_m": 420,
+      "highland_height_m": 120, "canyon_depth_m": 120}},
+    {"name": "wide plains", "set": {"land_bias": 0.26, "continent_height_m": 45, "mountain_height_m": 70,
+      "hill_wavelength_m": 420, "hill_height_m": 7, "ridge_height_m": 4, "canyon_depth_m": 25}},
+    {"name": "broken land", "set": {"land_bias": 0.14, "hill_wavelength_m": 110, "hill_height_m": 26,
+      "ridge_wavelength_m": 80, "ridge_height_m": 28, "terrace_step_m": 30, "canyon_length_m": 1600,
+      "canyon_width_m": 90, "canyon_depth_m": 130}}
+  ],
   "name_start": ["Ka", "Ora", "Siv", "Tel", "Umb", "Ysa", "Bren", "Cal", "Ixa", "Nor"],
   "name_end": ["ris", "dune", "mir", "thos", "vek", "lia", "gard", "pha", "rou", "zen"],
   "place_start": ["Quiet", "Broken", "Amber", "Hollow", "Silver", "Thorn", "Sunken", "Pale", "Singing", "Old", "Ashen", "Green"],

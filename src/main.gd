@@ -357,7 +357,9 @@ func _map_rows() -> Array:
 		for world: Dictionary in system.worlds:
 			var price := sim.flight_price(world.id)
 			var here: bool = world.id == sim.world
-			rows.append({"text": "%s%s" % [world.name, " (you are here)" if here
+			var shape: String = Galaxy.config(world.id).get("shape", "")
+			rows.append({"text": "%s%s%s" % [world.name, "" if shape == "" else ", " + shape,
+					" (you are here)" if here
 					else " (1 fuel cell)" if not price.is_empty() else ""],
 					"argument": world.id, "open": not here \
 							and (price.is_empty() or p.inventory.get("fuel_cell", 0) > 0)})

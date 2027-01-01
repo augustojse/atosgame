@@ -137,6 +137,8 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 
 Stars streak past you while the game builds the new world.
 
+Each far world has its own land: islands, high ranges, wide plains or broken land. The star map names it.
+
 ## Ship modules
 
 1. Get ship parts. The crates of the wrecked ship hold 2. Each new garden stone gives 1.
