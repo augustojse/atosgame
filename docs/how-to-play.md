@@ -159,6 +159,16 @@ Press Esc, then "Tasks". You see 3 goals for this week. Each goal gives a small 
 
 There is one station above each world. It takes materials and gives other materials or ship parts.
 
+## The Deepsail
+
+A large, calm swimmer lives in deep water. Press Esc, then "Tasks", to see where it is.
+
+1. Swim close to it and press T to scan it.
+2. Stay near it for 30 seconds.
+3. Bring 3 raw fish next to it and press E.
+
+Then you do not lose air near it.
+
 ## Photo view
 
 1. Press Esc.

@@ -87,6 +87,7 @@ Open the star map. Visit Vesh and one world of another star.
 - Does each world feel different? What must be more different?
 - Is 1 fuel cell a good price for a flight to another star?
 - Fly to the trade station. Is it easy to find? Are the trades useful?
+- Find the Deepsail in deep water. Is it easy to follow? Does it look alive?
 - Read the 3 weekly goals. Are they worth the reward?
 - Fit the boost thrusters. Is the Lark still easy to fly and land?
 - Climb an Orrun on 2 different worlds. Are the giants different enough? Does the climb work on 4 and 8 legs?
