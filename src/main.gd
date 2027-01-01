@@ -422,17 +422,18 @@ func _creature_rows() -> Array:
 		rows.append("Landmark: %s stands %d m from here." % [
 				sim.regions.data.regions[0].landmark, int(home.distance_to(player.upos) / 10.0) * 10])
 	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
+	var unknown := 0
+	var hints: Array = []
 	for species: String in sim.study.data.species:
 		var info: Dictionary = sim.study.data.species[species]
-		if not Study.seen(p, species) and species.contains("wild"):
-			# Eight unknown lines would hide the rest.
-			continue
 		if not Study.seen(p, species):
-			rows.append("Unknown creature: aim at it and press %s." % Controls.label("study", pad))
-			if species == "hopper" and herd_place() != "":
-				rows.append("   A herd grazes on the yellow ground, %s." % herd_place())
-			if species == "swimmer" and sim.swimmer.lives():
-				rows.append("   Something large swims in deep water, %s." % place_from_here(sim.swimmer.pos(sim.clock)))
+			# One line for all of them, below.
+			if not species.contains("wild"):
+				unknown += 1
+				if species == "hopper" and herd_place() != "":
+					hints.append("   A herd grazes on the yellow ground, %s." % herd_place())
+				if species == "swimmer" and sim.swimmer.lives():
+					hints.append("   Something large swims in deep water, %s." % place_from_here(sim.swimmer.pos(sim.clock)))
 			continue
 		rows.append("%s. %s" % [info.name, info.about])
 		if species == "swimmer" and sim.swimmer.lives():
@@ -447,6 +448,10 @@ func _creature_rows() -> Array:
 		else:
 			rows.append("   To help it: bring %d %s%s." % [info.amount, info.food,
 					" to its head" if species == "orrun" else ""])
+	if unknown > 0:
+		rows.append("Unknown creatures: %d. Aim at one and press %s." % [
+				unknown, Controls.label("study", pad)])
+		rows.append_array(hints)
 	var scanned := 0
 	for i in sim.wildlife.species.size():
 		scanned += 1 if Study.seen(p, sim.wildlife.id_of(i)) else 0
@@ -474,6 +479,8 @@ func _inventory_rows() -> Array:
 	rows.append({"text": "Make:"})
 	for recipe: String in sim.items.recipes:
 		var info: Dictionary = sim.items.recipes[recipe]
+		if info.cost.has("fish") and sim.count(id, "rod") == 0 and sim.count(id, "fish") == 0:
+			continue
 		var why := ""
 		if recipe in ["cutter", "flask", "glider", "rod"] and sim.count(id, recipe) > 0:
 			why = "you have one"
@@ -499,7 +506,9 @@ func _inventory_rows() -> Array:
 		rows.append({"text": "   %s: %s" % [info.name,
 				"repaired" if sim.repaired.has(part) else "needs " + GameMenu.cost_text(info)]})
 	var near_ship: bool = p.pos.distance_to(sim.ship_pos) <= float(sim.rules.ship_range_m)
-	for module: String in sim.items.modules:
+	var show_modules: bool = sim.repaired.size() == sim.items.repairs.size() \
+			or sim.count(id, "ship_part") > 0 or not sim.modules.is_empty()
+	for module: String in sim.items.modules if show_modules else {}:
 		var info: Dictionary = sim.items.modules[module]
 		if sim.modules.has(module):
 			rows.append({"text": "   %s: fitted" % info.name})
@@ -528,9 +537,15 @@ func _update_inventory_page() -> void:
 func _task_rows() -> Array:
 	var id := net.local_id()
 	var p: Dictionary = sim.players[id]
-	var rows: Array = ["Now: %s" % sim.objective(id), ""]
+	var rows: Array = ["Now: %s" % Controls.fill(sim.objective(id), pad), ""]
+	# A new player sees one goal and the beacons. The rest comes with the cutter.
+	var started: bool = sim.count(id, "cutter") > 0 or not sim.repaired.is_empty() \
+			or sim.world != Travel.HOME
 	var next := sim.story.next_unread(p)
-	if sim.village.centre != null:
+	if not started:
+		rows.append("Make the cutter to see more tasks here.")
+		rows.append("")
+	if started and sim.village.centre != null:
 		rows.append("The village %s: an orange light, %s." % [
 				sim.village.data.name, place_from_here(sim.village.centre)])
 		for i in sim.village.places.size():
@@ -539,22 +554,24 @@ func _task_rows() -> Array:
 			rows.append("   %s, the %s: %s" % [who.name, who.job,
 					"nothing more" if task.is_empty() else "wants " + Village.list(task.want)])
 		rows.append("")
-	if sim.wreck.centre != null:
+	if started and sim.wreck.centre != null:
 		rows.append("A wrecked cargo ship: a red light, %s. %d of %d crates opened." % [
 				place_from_here(sim.wreck.centre), p.looted.size(), sim.wreck.crates.size()])
 		rows.append("")
-	rows.append("Goals of this week:")
-	for goal: Dictionary in sim.weekly.goals(sim.week):
-		rows.append("   %s: %d of %d. Reward: %s." % [goal.text,
-				Weekly.progress(p, sim.week, goal.key), goal.need, Village.list(goal.reward)])
-	rows.append("")
-	var stars := Galaxy.stars_read(p.garden)
-	rows.append("The Long Garden: stones read under %d of %d stars." % [stars,
-			int(GameData.load_json("galaxy").systems)])
-	if p.garden.has(Galaxy.rare_world()):
-		rows.append("   You are a Warden of the Long Garden.")
-	elif Galaxy.rare_open(p.garden):
-		rows.append("   The dead star is on your star map. Find the garden heart.")
+	if started:
+		rows.append("Goals of this week:")
+		for goal: Dictionary in sim.weekly.goals(sim.week):
+			rows.append("   %s: %d of %d. Reward: %s." % [goal.text,
+					Weekly.progress(p, sim.week, goal.key), goal.need, Village.list(goal.reward)])
+		rows.append("")
+	if sim.world != Travel.HOME or p.reached_orbit or not p.garden.is_empty():
+		var stars := Galaxy.stars_read(p.garden)
+		rows.append("The Long Garden: stones read under %d of %d stars." % [stars,
+				int(GameData.load_json("galaxy").systems)])
+		if p.garden.has(Galaxy.rare_world()):
+			rows.append("   You are a Warden of the Long Garden.")
+		elif Galaxy.rare_open(p.garden):
+			rows.append("   The dead star is on your star map. Find the garden heart.")
 	rows.append("%s: %d of %d read." % ["The survey beacons" if sim.world == Travel.HOME
 			else "The stones of this world", p.logs.size(), sim.story.places.size()])
 	if next >= 0:
@@ -567,6 +584,8 @@ func _task_rows() -> Array:
 			# Only the newest log in full, so that the page stays short.
 			if i == p.logs.size() - 1:
 				rows.append(beacon.text)
+	if not started:
+		return rows
 	rows.append("")
 	rows.append("Landmarks found: %d of %d." % [p.found.size(), sim.regions.landmarks.size()])
 	var friends := 0
@@ -1083,7 +1102,13 @@ func _context(input: PlayerInput) -> void:
 			prompt = "%s: board the Lark" % use
 			action = {"type": "board"}
 		elif near_ship:
-			prompt = "%s: repair the Lark" % use
+			var ready: bool = sim.items.repairs.keys().any(func(part: String) -> bool:
+					if sim.repaired.has(part):
+						return false
+					var cost: Dictionary = sim.items.repairs[part].cost
+					return cost.keys().all(func(item: String) -> bool:
+							return sim.count(net.local_id(), item) >= int(cost[item])))
+			prompt = "%s: repair the Lark" % use if ready else "%s: check the damage" % use
 			action = {"type": "repair"}
 		elif sim.can_fish(net.local_id()) and (p.bite_at > 0.0 or p.water > float(sim.rules.max_water) * 0.7):
 			# A thirsty player drinks first.

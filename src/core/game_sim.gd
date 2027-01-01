@@ -1370,20 +1370,48 @@ func objective(id: int) -> String:
 	if p.reached_orbit:
 		return "You reached orbit. Stage 1 is complete."
 	if repaired.size() == items.repairs.size():
-		return "Board the Lark (E) and climb to 2000 m."
+		return "Board the Lark ({use}) and climb to 2000 m."
 	if count(id, "cutter") == 0:
-		return "Gather 3 stone and 4 fiber, then craft a cutter (inventory)."
-	if not built.has("campfire"):
-		return "Build a campfire (build menu): 4 stone, 5 reedwood."
-	if not built.has("workbench"):
-		return "Build a workbench (build menu): 10 reedwood, 6 stone."
-	if not built.has("smelter") and not repaired.has("hull"):
-		return "Build a smelter (build menu): 15 stone, 5 ferrite."
+		return "Make a cutter: %s. Then press {inventory}." % _need(id, items.recipes.cutter.cost)
+	for kind: String in ["campfire", "workbench", "smelter"]:
+		if built.has(kind) or (kind == "smelter" and repaired.has("hull")):
+			continue
+		var cost: Dictionary = items.buildings[kind].cost
+		var title := String(items.buildings[kind].name).to_lower()
+		if _can_pay(p, cost):
+			return "Press {build} and build a %s. You have the materials." % title
+		return "Build a %s ({build}): %s." % [title, _need(id, cost)]
 	if not repaired.has("hull"):
-		return "Craft 10 ferrite plates (inventory), then repair the hull at the Lark (E)."
+		return _repair_goal(id, "hull", "ferrite_plate")
 	if not repaired.has("engines"):
-		return "Craft 6 fuel cells (inventory), then repair the engines at the Lark (E)."
-	return "Climb an Orrun leg (hold E), pick 3 skyseeds (E), repair the lift core (E)."
+		return _repair_goal(id, "engines", "fuel_cell")
+	return "Climb an Orrun leg (hold {use}), pick skyseeds (%d/%d), then repair the Lark." % [
+			mini(count(id, "skyseed"), int(items.repairs.lift_core.cost.skyseed)),
+			int(items.repairs.lift_core.cost.skyseed)]
+
+
+## "stone 1/3, fiber 0/4", and where to find the first thing that is missing.
+func _need(id: int, cost: Dictionary) -> String:
+	var parts: Array = []
+	var hint := ""
+	for item: String in cost:
+		var have := count(id, item)
+		var want := int(cost[item])
+		parts.append("%s %d/%d" % [item.replace("_", " "), mini(have, want), want])
+		if hint == "" and have < want and items.found.has(item):
+			hint = ". Look for %s" % items.found[item]
+	return ", ".join(parts) + hint
+
+
+func _repair_goal(id: int, part: String, item: String) -> String:
+	var want := int(items.repairs[part].cost[item])
+	var have := count(id, item)
+	if have >= want:
+		return "Take %d %ss to the Lark and press {use} to repair the %s." % [
+				want, item.replace("_", " "), part]
+	var recipe: Dictionary = items.recipes[item]
+	return "%ss %d/%d. Make them near the %s ({inventory}). Each needs %s." % [
+			String(recipe.name), have, want, recipe.station, Village.list(recipe.cost)]
 
 
 ## Plain-data copy of the shared state, for sending to other players.
