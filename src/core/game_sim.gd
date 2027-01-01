@@ -102,6 +102,8 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	var giant := creature_cfg.duplicate(true)
 	giant.look = Giants.look(world)
+	# A giant that floats carries its back higher and has no feet that hurt.
+	giant.shoulder_height_m = float(giant.shoulder_height_m) + float(giant.look.get("float_m", 0.0))
 	creature = CreatureSim.new(planet, giant, near)
 	for i in int(creature_cfg.pods):
 		pods_ready.append(0.0)

@@ -49,7 +49,14 @@ func setup(game: GameSim) -> void:
 		for part in ["upper", "lower"]:
 			var m := LowPoly.new()
 			var skin := _color("skin")
-			if part == "upper":
+			if creature.floats():
+				# A tendril instead of a leg: thin, with lights.
+				var top := 1.0 if part == "upper" else 0.55
+				m.tube(Vector3.ZERO, Vector3(0, -UPPER, 0), top, top * 0.55, 6, skin.darkened(0.1))
+				for k in 4:
+					m.blob(Vector3(0, -4.0 * k - 3.0, 0.0), Vector3(0.7, 0.7, 0.7) * top,
+							Color(_color("glow"), 0.1), 5, 3)
+			elif part == "upper":
 				m.tube(Vector3.ZERO, Vector3(0, -UPPER, 0), 3.0, 1.7, 7, skin)
 				m.blob(Vector3.ZERO, Vector3(3.3, 3.3, 3.3), skin)
 			else:
@@ -69,6 +76,12 @@ func _build_body(mat: Material) -> void:
 	var half_w := float(creature.config.deck_half_width_m) + 2.0
 	var half_l := float(creature.config.deck_half_length_m) + 6.0
 	var m := LowPoly.new()
+	if creature.floats():
+		# Gas bags under the flanks hold it up.
+		for x: float in [-1.0, 1.0]:
+			for i in 3:
+				m.blob(Vector3(x * (half_w + 1.5), -4.0, -13.0 + 13.0 * i), Vector3(4.5, 4.0, 5.5),
+						_color("belly").lerp(_color("glow"), 0.35), 9, 6)
 	var back := _color("back")
 	var flank := _color("flank")
 	var belly := _color("belly")
@@ -257,6 +270,8 @@ func _home(leg: Dictionary) -> DVec3:
 	var basis := creature.body_basis()
 	var lead := 0.0 if creature.speed == 0.0 else float(creature.config.step_length_m) * 0.5
 	var local := Vector3(leg.side * (HIP_X + 6.0), 0, leg.z - lead)
+	if creature.floats():
+		local = Vector3(leg.side * HIP_X, 0, leg.z)
 	var p := creature.pos.add_v3(basis * local)
 	var dir := p.normalized()
 	return dir.scaled(creature.planet.radius + creature.planet.height(dir))
@@ -271,11 +286,13 @@ func update(dt: float, origin: DVec3, look_target: DVec3) -> void:
 		shake = basis.x * sin(_time * 23.0) * 1.2 + basis.y * sin(_time * 31.0) * 0.5
 	_body.transform = Transform3D(basis, body_pos.sub(origin).to_v3() + shake)
 
+	if creature.floats():
+		_hang_tendrils(body_pos, basis, origin)
 	var stepping := [false, false]
 	for leg in _legs:
 		if leg.t < 1.0:
 			stepping[leg.group] = true
-	for i in _legs.size():
+	for i in 0 if creature.floats() else _legs.size():
 		var leg: Dictionary = _legs[i]
 		var home := _home(leg)
 		var limit := float(creature.config.step_length_m)
@@ -316,6 +333,24 @@ func update(dt: float, origin: DVec3, look_target: DVec3) -> void:
 	_calm.visible = sim.has_burr()
 	for i in _pods.size():
 		_pods[i].visible = sim.pods_ready[i] <= sim.clock
+
+
+## The tendrils of a floating giant hang to the ground and sway. They follow
+## the body, so they make no steps.
+func _hang_tendrils(body_pos: DVec3, basis: Basis, origin: DVec3) -> void:
+	for i in _legs.size():
+		var leg: Dictionary = _legs[i]
+		feet[i] = _home(leg)
+		var hip := body_pos.add_v3(basis * Vector3(leg.side * HIP_X, HIP_Y, leg.z))
+		var a := hip.sub(origin).to_v3()
+		var b: Vector3 = feet[i].sub(origin).to_v3()
+		var middle := a.lerp(b, 0.5) + basis.x * sin(_time * 0.8 + i) * 1.6 \
+				+ basis.z * (1.5 + sin(_time * 0.6 + i * 2.0))
+		for part: Array in [[leg.upper, a, middle], [leg.lower, middle, b]]:
+			var node: Node3D = part[0]
+			var t := _segment(part[1], part[2], basis)
+			t.basis.y *= (part[2] as Vector3).distance_to(part[1]) / UPPER
+			node.transform = t
 
 
 func _pose_leg(leg: Dictionary, hip: DVec3, foot: DVec3, basis: Basis, origin: DVec3) -> void:

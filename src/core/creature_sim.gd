@@ -110,7 +110,14 @@ func body_origin() -> DVec3:
 	var lift := float(config.shoulder_height_m)
 	if state == "resting":
 		lift *= 0.35
+	# A floating giant rises and sinks slowly.
+	if config.look.has("float_m"):
+		lift += sin(route_time * 0.35) * 1.5
 	return pos.add(up.scaled(lift))
+
+
+func floats() -> bool:
+	return config.look.has("float_m")
 
 
 func body_basis() -> Basis:
