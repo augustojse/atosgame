@@ -1,0 +1,6 @@
+{
+  "length_m": 16, "circle_m": 34, "speed": 2.2, "min_depth_m": 9,
+  "depth_m": 4.5, "rise_m": 2.4, "rise_s": 40,
+  "search_from_m": 150, "search_to_m": 2400,
+  "air_m": 20
+}

@@ -12,6 +12,10 @@
     "orrun": {"name": "Orrun", "about": "A walking hill with a garden on its back.",
       "food": "glowsap", "amount": 3,
       "watched": "You see its mood when you ride it.",
-      "friend": "Your run and your jumps on its back do not upset it."}
+      "friend": "Your run and your jumps on its back do not upset it."},
+    "swimmer": {"name": "Deepsail", "about": "A calm giant of the deep water. It swims in a wide circle.",
+      "food": "fish", "amount": 3,
+      "watched": "You know how it moves. It likes raw fish.",
+      "friend": "Near it, you do not lose air."}
   }
 }

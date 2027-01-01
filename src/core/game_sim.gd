@@ -95,6 +95,7 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	if world != Travel.HOME:
 		wreck_data.crates = []
 	wreck = Wreck.new(planet, wreck_data, start_position())
+	swimmer = Swimmer.new(planet, spawn_dir, GameData.load_json("swimmer"))
 	station_data = GameData.load_json("station")
 	var out := spawn_dir.tangent().scaled(float(station_data.offset_m) / planet.radius)
 	station_pos = planet.surface_point(spawn_dir.add(out).normalized(), float(station_data.altitude_m))
@@ -165,6 +166,7 @@ var modules: Array = []
 var weekly: Weekly
 ## The week number for the weekly goals. The game sets it from the date.
 var week := 0
+var swimmer: Swimmer
 ## data/station.json, and where the station of this world is.
 var station_data: Dictionary
 var station_pos: DVec3
@@ -767,6 +769,8 @@ func positions(species: String) -> Array:
 			return skitters.pack.map(func(s: Dictionary) -> DVec3: return s.pos)
 		"orrun":
 			return [creature.pos]
+		"swimmer":
+			return [swimmer.pos(clock)] if swimmer.lives() else []
 		_:
 			if species == wildlife.id_of(wildlife.kind):
 				return wildlife.herd.map(func(h: Dictionary) -> DVec3: return h.pos)
@@ -786,6 +790,9 @@ func distance_to_species(species: String, from: DVec3) -> float:
 		"orrun":
 			# From the side of the body, not from its middle.
 			best = maxf(0.0, creature.pos.distance_to(from) - float(creature_config.length_m) * 0.5)
+		"swimmer":
+			if swimmer.lives():
+				best = maxf(0.0, swimmer.pos(clock).distance_to(from) - float(swimmer.config.length_m) * 0.5)
 		_:
 			for at: DVec3 in positions(species):
 				best = minf(best, at.distance_to(from))
@@ -1334,6 +1341,9 @@ func is_diving(p: Dictionary) -> bool:
 func _tick_air(id: int, p: Dictionary, dt: float) -> void:
 	if not is_diving(p):
 		p.air = minf(float(rules.air_s), p.air + float(rules.air_refill_per_s) * dt)
+		return
+	if Study.friend(p, "swimmer") and distance_to_species("swimmer", p.pos) <= float(swimmer.config.air_m):
+		p.air = float(rules.air_s)
 		return
 	var before: float = p.air
 	p.air = maxf(0.0, p.air - dt)

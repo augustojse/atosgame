@@ -34,6 +34,7 @@ var wreck_view := WreckView.new()
 var ruin_view := RuinView.new()
 var photo := PhotoView.new()
 var station_view := StationView.new()
+var swimmer_view := SwimmerView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -164,6 +165,8 @@ func _ready() -> void:
 		ruin_view.setup(sim.planet, sim.story.places[0], origin)
 	add_child(ruin_view)
 	add_child(photo)
+	swimmer_view.setup(sim)
+	add_child(swimmer_view)
 	station_view.setup(sim.station_pos, origin)
 	add_child(station_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -428,8 +431,12 @@ func _creature_rows() -> Array:
 			rows.append("Unknown creature: aim at it and press %s." % Controls.label("study", pad))
 			if species == "hopper" and herd_place() != "":
 				rows.append("   A herd grazes on the yellow ground, %s." % herd_place())
+			if species == "swimmer" and sim.swimmer.lives():
+				rows.append("   Something large swims in deep water, %s." % place_from_here(sim.swimmer.pos(sim.clock)))
 			continue
 		rows.append("%s. %s" % [info.name, info.about])
+		if species == "swimmer" and sim.swimmer.lives():
+			rows.append("   It is %s." % place_from_here(sim.swimmer.pos(sim.clock)))
 		if not sim.study.watched(p, species):
 			rows.append("   Watch it: %d of %d s. Stay near and do not run." % [
 					int(Study.entry(p, species).watch), int(sim.study.data.watch_s)])
@@ -907,6 +914,7 @@ func _physics_process(dt: float) -> void:
 	village_view.update(origin)
 	ruin_view.rebase(origin)
 	station_view.update(dt, origin)
+	swimmer_view.update(origin)
 	wreck_view.update(dt, origin, net.local_id())
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
