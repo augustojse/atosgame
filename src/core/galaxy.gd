@@ -89,8 +89,9 @@ static func config(id: String) -> Dictionary:
 				d.place_end[rng.randi() % d.place_end.size()]]
 		if not places.has(place):
 			places.append(place)
-	return {
-		"name": title, "seed": rng.randi() % 100000000,
+	var shape: Dictionary = d.shapes[number % d.shapes.size()]
+	var out := {
+		"name": title, "seed": rng.randi() % 100000000, "shape": shape.name,
 		"radius_m": rng.randi_range(14, 21) * 200, "gravity": snappedf(rng.randf_range(5.5, 11.0), 0.1),
 		"land_bias": rng.randf_range(0.06, 0.24), "continent_height_m": rng.randi_range(70, 130),
 		"mountain_height_m": rng.randi_range(180, 300), "canyon_depth_m": rng.randi_range(60, 110),
@@ -108,6 +109,8 @@ static func config(id: String) -> Dictionary:
 		"sky_tint": _rgb(tint),
 		"region_names": places,
 	}
+	out.merge(shape.set, true)
+	return out
 
 
 static func _rgb(c: Color) -> Array:
