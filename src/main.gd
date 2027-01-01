@@ -33,6 +33,7 @@ var village_view := VillageView.new()
 var wreck_view := WreckView.new()
 var ruin_view := RuinView.new()
 var photo := PhotoView.new()
+var station_view := StationView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -163,6 +164,8 @@ func _ready() -> void:
 		ruin_view.setup(sim.planet, sim.story.places[0], origin)
 	add_child(ruin_view)
 	add_child(photo)
+	station_view.setup(sim.station_pos, origin)
+	add_child(station_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -294,6 +297,7 @@ func _setup_menu() -> void:
 	menu.inventory_rows = _inventory_rows
 	menu.task_rows = _task_rows
 	menu.map_rows = _map_rows
+	menu.station_rows = _station_rows
 	menu.chosen.connect(_on_menu)
 	menu.setting_changed.connect(func(key: String, value: Variant) -> void:
 		settings.put(key, value)
@@ -321,6 +325,18 @@ func _update_companion() -> void:
 	else:
 		wild_view.found = at
 		hud.companion = "Your %s smells %s %s." % [title, p.seek, place_from_here(at)]
+
+
+## The offers of the trade station, one button each.
+func _station_rows() -> Array:
+	var id := net.local_id()
+	var rows: Array = [{"text": "You give the first things and get the second."}]
+	for i in sim.station_data.offers.size():
+		var offer: Dictionary = sim.station_data.offers[i]
+		var why := sim.trade_problem(id, i)
+		rows.append({"text": "%s  for  %s%s" % [Village.list(offer.give), Village.list(offer.get),
+				"" if why == "" else " - " + why], "argument": str(i), "open": why == ""})
+	return rows
 
 
 ## The star map: {"text"} for a system, and a button for each world.
@@ -655,6 +671,8 @@ func _on_menu(command: String, argument: String) -> void:
 				sim.add_player(net.local_id())
 				player.spawn(sim.players[net.local_id()].pos, sim.ship_pos)
 			_close_menu()
+		"trade":
+			net.request({"type": "trade", "offer": int(argument)})
 		"fit":
 			net.request({"type": "fit", "module": argument})
 		"photo":
@@ -888,6 +906,7 @@ func _physics_process(dt: float) -> void:
 	wild_view.update(dt, origin)
 	village_view.update(origin)
 	ruin_view.rebase(origin)
+	station_view.update(dt, origin)
 	wreck_view.update(dt, origin, net.local_id())
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
@@ -922,6 +941,8 @@ func _process(dt: float) -> void:
 	_update_build_mode()
 	_update_skills_page()
 	_update_inventory_page()
+	if menu.page == "station" and _station_rows() != menu.shown_rows:
+		menu.refresh_station()
 	_update_ship()
 	_update_sky()
 	_update_buildings()
@@ -931,6 +952,8 @@ func _process(dt: float) -> void:
 	_update_companion()
 	var beacon := sim.nearest_beacon(player.upos, 30.0)
 	hud.beacon = "" if beacon == null else "Beacon %s" % place_from_here(beacon)
+	if player.mode == "ship" and sim.planet.altitude(player.upos) > 1200.0:
+		hud.beacon = "Trade station: %d m" % int(player.upos.distance_to(sim.station_pos))
 	hud.update(dt, sim, net.local_id(), prompt, player.ship_velocity.length(), pad,
 			"" if menu.is_open() else tutorial.text(pad))
 	FrameLog.time("process ms", frame_mark)
@@ -967,6 +990,9 @@ func _context(input: PlayerInput) -> void:
 		if sim.planet.altitude(player.upos) <= float(sim.flight_config.exit_max_height_m):
 			prompt = "%s: leave the Lark" % use
 			action = {"type": "leave"}
+		elif sim.at_station(net.local_id()):
+			prompt = "%s: trade at the station" % use
+			action = {"type": "station"}
 		elif sim.can_travel(net.local_id()) and not net.is_client():
 			prompt = "%s: open the star map" % use
 			action = {"type": "travel"}
@@ -1082,6 +1108,9 @@ func _interact(action: Dictionary) -> void:
 			var beacon: Dictionary = sim.story.data.beacons[action.beacon]
 			menu.log_words = [beacon.title, beacon.text]
 			menu.open("log")
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		"station":
+			menu.open("station")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		"travel":
 			menu.open("map")

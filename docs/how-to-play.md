@@ -150,6 +150,15 @@ Stars streak past you while the game builds the new world.
 
 Press Esc, then "Tasks". You see 3 goals for this week. Each goal gives a small reward when you complete it. New goals start each Thursday (UTC).
 
+## The trade station
+
+1. Repair the Lark and fly up.
+2. Above 1200 m, the screen shows the distance to the trade station.
+3. Fly to the ring with lights and press E. Near the station, E opens the trades, not the star map.
+4. Select a trade.
+
+There is one station above each world. It takes materials and gives other materials or ship parts.
+
 ## Photo view
 
 1. Press Esc.
