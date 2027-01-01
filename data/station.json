@@ -1,0 +1,11 @@
+{
+  "altitude_m": 2150, "offset_m": 320, "reach_m": 150,
+  "offers": [
+    {"give": {"ferrite_plate": 8}, "get": {"ship_part": 1}},
+    {"give": {"stone": 24}, "get": {"ferrite": 6}},
+    {"give": {"fiber": 30}, "get": {"glowsap": 6}},
+    {"give": {"glowsap": 12}, "get": {"fuel_cell": 2}},
+    {"give": {"fish": 3}, "get": {"reedwood": 12}},
+    {"give": {"fuel_cell": 4}, "get": {"ship_part": 1}}
+  ]
+}

@@ -95,6 +95,9 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	if world != Travel.HOME:
 		wreck_data.crates = []
 	wreck = Wreck.new(planet, wreck_data, start_position())
+	station_data = GameData.load_json("station")
+	var out := spawn_dir.tangent().scaled(float(station_data.offset_m) / planet.radius)
+	station_pos = planet.surface_point(spawn_dir.add(out).normalized(), float(station_data.altitude_m))
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
 	var giant := creature_cfg.duplicate(true)
 	giant.look = Giants.look(world)
@@ -162,6 +165,9 @@ var modules: Array = []
 var weekly: Weekly
 ## The week number for the weekly goals. The game sets it from the date.
 var week := 0
+## data/station.json, and where the station of this world is.
+var station_data: Dictionary
+var station_pos: DVec3
 ## What the crew members carry to this world, by their computer.
 var guests: Dictionary = {}
 
@@ -474,6 +480,8 @@ func submit(id: int, action: Dictionary) -> bool:
 			return _adopt(id, p)
 		"fish":
 			return _fish(id, p)
+		"trade":
+			return _trade(id, p, int(action.get("offer", -1)))
 		"fit":
 			return _fit(id, p, String(action.get("module", "")))
 		"strike":
@@ -907,6 +915,37 @@ func _count_week(id: int, p: Dictionary, key: String, amount: int) -> void:
 			# A full pack still gets the reward.
 			p.inventory[item] = int(p.inventory.get(item, 0)) + int(goal.reward[item])
 		event.emit(id, "Weekly goal done: %s. You get %s." % [goal.text, Village.list(goal.reward)])
+
+
+## A pilot near the station can trade.
+func at_station(id: int) -> bool:
+	var p: Dictionary = players[id]
+	return p.in_ship and p.pos.distance_to(station_pos) <= float(station_data.reach_m)
+
+
+## Why an offer is not open to this player, or "".
+func trade_problem(id: int, offer: int) -> String:
+	var p: Dictionary = players[id]
+	var o: Dictionary = station_data.offers[offer]
+	for item: String in o.give:
+		if count(id, item) < int(o.give[item]):
+			return "not enough materials"
+	for item: String in o.get:
+		if count(id, item) + int(o.get[item]) > stack(p):
+			return "your pack is full"
+	return ""
+
+
+func _trade(id: int, p: Dictionary, offer: int) -> bool:
+	if offer < 0 or offer >= station_data.offers.size() or not at_station(id) \
+			or trade_problem(id, offer) != "":
+		return false
+	var o: Dictionary = station_data.offers[offer]
+	_pay(p, o.give)
+	for item: String in o.get:
+		_give(p, item, int(o.get[item]))
+	event.emit(id, "You traded %s for %s." % [Village.list(o.give), Village.list(o.get)])
+	return true
 
 
 func _loot(id: int, p: Dictionary, crate: int) -> bool:
