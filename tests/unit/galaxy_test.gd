@@ -52,3 +52,18 @@ func test_three_stars_open_the_dead_star() -> void:
 	check(not home.pay_flight(1, "nhal"), "no stones, no flight")
 	p.garden = garden
 	check(home.pay_flight(1, "nhal"), "the way is open")
+
+
+func test_each_world_has_its_own_giant() -> void:
+	var seen := {}
+	for system: Dictionary in Galaxy.systems():
+		for world: Dictionary in system.worlds:
+			var look := Giants.look(world.id)
+			check(int(look.legs) in [4, 6, 8], "%s: legs" % world.id)
+			check(not seen.has(look.hash()), "%s: its own look" % world.id)
+			seen[look.hash()] = true
+	var sim := GameSim.create("vesh")
+	var view := CreatureView.new()
+	view.setup(sim)
+	check_eq(view.feet.size(), 8, "the model has the legs of its world")
+	view.free()

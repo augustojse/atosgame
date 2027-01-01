@@ -96,7 +96,9 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 		wreck_data.crates = []
 	wreck = Wreck.new(planet, wreck_data, start_position())
 	var near := ship_pos.add(spawn_dir.tangent().scaled(170.0)).normalized()
-	creature = CreatureSim.new(planet, creature_cfg, near)
+	var giant := creature_cfg.duplicate(true)
+	giant.look = Giants.look(world)
+	creature = CreatureSim.new(planet, giant, near)
 	for i in int(creature_cfg.pods):
 		pods_ready.append(0.0)
 	skitters = SkitterSim.new(planet, GameData.load_json("fauna").skitter)

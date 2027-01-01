@@ -151,6 +151,7 @@ Stars streak past you while the game builds the new world.
 - To make a fuel cell, use a workbench: 4 glowsap and 1 fiber.
 - Your pack, skills and repaired ship go with you. Each world keeps its own buildings, animals and gathered plants.
 - Each world has its own size, gravity, colors, sea, region names and animals.
+- Each world has its own kind of Orrun: 4, 6 or 8 legs, with its own colors, head and back garden. You climb each kind in the same way.
 - In co-op, only the host opens the star map. The whole crew goes. The others arrive on the ground near the camp.
 - A player who joins a host on another world loads that world first.
 - A player who is not connected during a flight does not take their pack to the new world.
