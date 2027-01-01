@@ -135,6 +135,17 @@ A ride takes no stamina. The animal does not swim, so deep water puts you on foo
 
 Stars streak past you while the game builds the new world.
 
+## The Long Garden (long-term goal)
+
+1. Fly to a world of another star.
+2. Walk to the gold light near the camp.
+3. Press E to read the garden stone.
+4. Do the same under all 3 stars. The dead star appears on the star map.
+5. Fly to Nhal and read the garden heart.
+
+- Press Esc, then "Tasks", to see your progress.
+- Nhal has low gravity, dim light, grey ground, no rain and a ring of broken pillars.
+
 - The Atos system has Teyra and Vesh. A flight between them is free.
 - 3 more stars have 2 worlds each. A flight to another star uses 1 fuel cell.
 - To make a fuel cell, use a workbench: 4 glowsap and 1 fiber.

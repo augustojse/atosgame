@@ -86,6 +86,7 @@ Play for more than 5 minutes. The numbers are in `data/weather.json`.
 Open the star map. Visit Vesh and one world of another star.
 - Does each world feel different? What must be more different?
 - Is 1 fuel cell a good price for a flight to another star?
+- Read a garden stone on each of the 3 far stars, then visit Nhal. Is the goal clear? Is it too short?
 
 ## The village (when you have time)
 

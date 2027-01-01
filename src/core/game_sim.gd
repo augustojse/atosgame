@@ -79,7 +79,12 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 		region_data.regions[i].name = names[i]
 	regions = Regions.new(planet, region_data, start_position())
 	var story_data := GameData.load_json("story").duplicate(true)
-	if world != Travel.HOME:
+	if world == Galaxy.rare_world():
+		story_data.beacons = [story_data.heart]
+	elif world.begins_with("s"):
+		var number := (Galaxy.system_of(world) - 1) * 2 + int(world.get_slice("w", 1)) - 1
+		story_data.beacons = [story_data.far[number % story_data.far.size()]]
+	elif world != Travel.HOME:
 		story_data.beacons = []
 	story = Story.new(planet, story_data, start_position())
 	var village_data := GameData.load_json("village").duplicate(true)
@@ -98,7 +103,12 @@ func _init(planet_cfg: Dictionary, survival_cfg: Dictionary, item_cfg: Dictionar
 	hoppers = HopperSim.new(planet, GameData.load_json("fauna").hopper)
 	study = Study.new(GameData.load_json("study"))
 	hoppers.set_camp(start_position())
-	weather = Weather.new(GameData.load_json("weather"), planet)
+	var weather_data := GameData.load_json("weather").duplicate(true)
+	# The dead star has no weather.
+	if not planet.config.get("weather", true):
+		weather_data.rain_chance = 0.0
+		weather_data.storm_chance = 0.0
+	weather = Weather.new(weather_data, planet)
 	wildlife = Wildlife.new(planet, GameData.load_json("wildlife"), regions)
 	study.data = study.data.duplicate(true)
 	study.data.species.merge(wildlife.journal())
@@ -158,7 +168,7 @@ func add_player(id: int) -> Dictionary:
 		"pos": _start_for(id), "health": float(rules.max_health), "stamina": float(rules.max_stamina),
 		"water": float(rules.max_water), "food": float(rules.max_food), "inventory": {},
 		"flask": 0, "water_grace": float(rules.water_grace_s), "food_grace": float(rules.food_grace_s),
-		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0,
+		"rest": 0.0, "face": Vector3.FORWARD, "gliding": false, "sprinting": false, "climbing": false, "riding": false, "in_ship": false, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0, "garden": [],
 		"reached_orbit": false, "deaths": 0, "warps": 0, "cold": false, "token": "",
 		"number": _free_number(),
 		"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
@@ -896,6 +906,8 @@ func pay_flight(id: int, to: String) -> bool:
 	var price := Galaxy.cost(world, to)
 	if not can_travel(id) or to == world or not Galaxy.exists(to) or not _can_pay(players[id], price):
 		return false
+	if to == Galaxy.rare_world() and not Galaxy.rare_open(players[id].garden):
+		return false
 	_pay(players[id], price)
 	return true
 
@@ -926,6 +938,12 @@ func _read(id: int, p: Dictionary, beacon: int) -> bool:
 	if not p.logs.has(beacon) and not p.logs.has(float(beacon)):
 		p.logs.append(beacon)
 		event.emit(id, "%s. It is in your tasks now." % story.data.beacons[beacon].title)
+	# A stone of a far world counts for the Long Garden, on every world.
+	if world != Travel.HOME and not p.garden.has(world):
+		var was_open := Galaxy.rare_open(p.garden)
+		p.garden.append(world)
+		if not was_open and Galaxy.rare_open(p.garden):
+			event.emit(id, "A new star is on your star map: the dead star.")
 	return true
 
 
@@ -1218,6 +1236,8 @@ func objective(id: int) -> String:
 	var built := {}
 	for b in buildings:
 		built[b.kind] = true
+	if not story.places.is_empty() and world != Travel.HOME and story.next_unread(p) >= 0:
+		return "You are on %s. A stone of the Long Garden shows a gold light." % planet.config.name
 	if world != Travel.HOME:
 		return "You are on %s. For the star map, climb to 2000 m in the Lark and press E." % planet.config.name
 	if p.reached_orbit and repaired.size() == items.repairs.size():
@@ -1299,10 +1319,10 @@ func apply_snapshot(s: Dictionary, own_id: int) -> void:
 	for id in s.players:
 		var p: Dictionary = s.players[id].duplicate(true)
 		p.pos = DVec3.from_array(p.pos)
-		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted", "bite_at"]:
+		for key: String in ["xp", "talents", "recent", "places", "glided", "working", "study", "region", "found", "token", "number", "mounted", "logs", "air", "companion", "seek", "quests", "looted", "bite_at", "garden"]:
 			if not p.has(key):
 				p[key] = {"xp": {}, "talents": [], "recent": {}, "places": {}, "glided": 0.0, "working": false, "study": {}, "region": 0, "found": [],
-						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0}[key]
+						"token": "", "number": id if id <= 4 else 2, "mounted": false, "logs": [], "air": float(rules.air_s), "companion": -1, "seek": "ferrite", "quests": {}, "looted": [], "bite_at": 0.0, "garden": []}[key]
 		if id == own_id and players.has(id) and p.warps == players[id].warps:
 			for key in ["pos", "face", "gliding", "sprinting", "climbing", "riding", "working"]:
 				p[key] = players[id][key]

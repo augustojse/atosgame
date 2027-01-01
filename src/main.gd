@@ -29,6 +29,7 @@ var wild_view := WildView.new()
 var rain_view := RainView.new()
 var village_view := VillageView.new()
 var wreck_view := WreckView.new()
+var ruin_view := RuinView.new()
 var _finder: Finder
 var landmark_view := LandmarkView.new()
 var _slow_watch := SlowWatch.new()
@@ -146,6 +147,9 @@ func _ready() -> void:
 	add_child(village_view)
 	wreck_view.setup(sim, origin)
 	add_child(wreck_view)
+	if sim.world == Galaxy.rare_world():
+		ruin_view.setup(sim.planet, sim.story.places[0], origin)
+	add_child(ruin_view)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	creature_view.foot_landed.connect(_on_foot_landed)
 	ship_view.setup()
@@ -282,7 +286,9 @@ func _map_rows() -> Array:
 	rows.append({"text": "You have %d fuel cells. A flight to another star uses 1." \
 			% sim.count(net.local_id(), "fuel_cell")})
 	for system: Dictionary in Galaxy.systems():
-		rows.append({"text": "The %s system" % system.name})
+		if system.has("rare") and not Galaxy.rare_open(p.garden) and sim.world != Galaxy.rare_world():
+			continue
+		rows.append({"text": system.name if system.has("rare") else "The %s system" % system.name})
 		for world: Dictionary in system.worlds:
 			var price := Galaxy.cost(sim.world, world.id)
 			var here: bool = world.id == sim.world
@@ -455,7 +461,15 @@ func _task_rows() -> Array:
 		rows.append("A wrecked cargo ship: a red light, %s. %d of %d crates opened." % [
 				place_from_here(sim.wreck.centre), p.looted.size(), sim.wreck.crates.size()])
 		rows.append("")
-	rows.append("The survey beacons: %d of %d read." % [p.logs.size(), sim.story.places.size()])
+	var stars := Galaxy.stars_read(p.garden)
+	rows.append("The Long Garden: stones read under %d of %d stars." % [stars,
+			int(GameData.load_json("galaxy").systems)])
+	if p.garden.has(Galaxy.rare_world()):
+		rows.append("   You are a Warden of the Long Garden.")
+	elif Galaxy.rare_open(p.garden):
+		rows.append("   The dead star is on your star map. Find the garden heart.")
+	rows.append("%s: %d of %d read." % ["The survey beacons" if sim.world == Travel.HOME
+			else "The stones of this world", p.logs.size(), sim.story.places.size()])
 	if next >= 0:
 		rows.append("   Next: a gold light, %s." % place_from_here(sim.story.places[next]))
 	for i in sim.story.places.size():
@@ -790,6 +804,7 @@ func _physics_process(dt: float) -> void:
 	hopper_view.update(dt, origin)
 	wild_view.update(dt, origin)
 	village_view.update(origin)
+	ruin_view.rebase(origin)
 	wreck_view.update(dt, origin, net.local_id())
 	_point_to_herd()
 	FrameLog.time("physics ms", mark)
@@ -901,7 +916,8 @@ func _context(input: PlayerInput) -> void:
 		var person := sim.village.near(player.upos)
 		var crate := sim.wreck.near(player.upos)
 		if survey >= 0 and not p.mounted:
-			prompt = "%s: read the survey beacon" % use
+			prompt = "%s: read the %s" % [use,
+					"survey beacon" if sim.world == Travel.HOME else "garden stone"]
 			action = {"type": "read", "beacon": survey}
 		elif p.mounted:
 			prompt = "%s: get off" % use
@@ -1271,7 +1287,8 @@ func _update_sky() -> void:
 	var mine: Dictionary = player.state()
 	var wet := 0.0 if player.mode == "ship" else sim.weather.strength(int(mine.region), sim.clock)
 	var storm := sim.weather_of(mine) == "storm"
-	var gloom := wet * (1.0 if storm else 0.5)
+	# A dead star is dim at all times.
+	var gloom := maxf(wet * (1.0 if storm else 0.5), float(sim.planet.config.get("gloom", 0.0)))
 	_sun.light_energy *= 1.0 - 0.7 * gloom
 	_env.fog_density *= 1.0 + 3.0 * gloom
 	_env.fog_light_color = _env.fog_light_color.lerp(Color(0.22, 0.27, 0.33) * maxf(daylight, 0.2), gloom)

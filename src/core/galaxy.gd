@@ -18,7 +18,28 @@ static func systems() -> Array:
 			worlds.append({"id": id, "name": config(id).name})
 		# A system takes the name of its first world.
 		out.append({"name": worlds[0].name, "worlds": worlds})
+	out.append({"name": d.rare.name, "rare": true,
+			"worlds": [{"id": d.rare.world, "name": made[d.rare.world].name}]})
 	return out
+
+
+## The world at the end of the Long Garden.
+static func rare_world() -> String:
+	return GameData.load_json("galaxy").rare.world
+
+
+## The number of far stars under which the player read a garden stone.
+static func stars_read(garden: Array) -> int:
+	var stars := {}
+	for id: String in garden:
+		if id.begins_with("s"):
+			stars[system_of(id)] = true
+	return stars.size()
+
+
+## The way to the dead star opens when each far star has one stone read.
+static func rare_open(garden: Array) -> bool:
+	return stars_read(garden) >= int(GameData.load_json("galaxy").systems)
 
 
 static func exists(id: String) -> bool:
@@ -36,6 +57,8 @@ static func name_of(id: String) -> String:
 
 ## The number of the system a world is in. 0 is home.
 static func system_of(id: String) -> int:
+	if id == rare_world():
+		return int(GameData.load_json("galaxy").systems) + 1
 	return int(id.get_slice("w", 0).trim_prefix("s")) if id.begins_with("s") else 0
 
 
