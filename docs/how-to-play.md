@@ -155,6 +155,7 @@ Stars streak past you while the game builds the new world.
 - In co-op, only the host opens the star map. The whole crew goes. The others arrive on the ground near the camp.
 - A player who joins a host on another world loads that world first.
 - A player who is not connected during a flight does not take their pack to the new world.
+- A young animal that follows you stays on its own world. It is there when you return.
 
 ## The village (Greenhold)
 
