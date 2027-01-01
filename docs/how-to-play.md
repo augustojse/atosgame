@@ -151,7 +151,9 @@ Stars streak past you while the game builds the new world.
 - To make a fuel cell, use a workbench: 4 glowsap and 1 fiber.
 - Your pack, skills and repaired ship go with you. Each world keeps its own buildings, animals and gathered plants.
 - Each world has its own size, gravity, colors, sea, region names and animals.
-- Travel works only when you play alone. Co-op is only on Teyra.
+- In co-op, only the host opens the star map. The whole crew goes. The others arrive on the ground near the camp.
+- A player who joins a host on another world loads that world first.
+- A player who is not connected during a flight does not take their pack to the new world.
 
 ## The village (Greenhold)
 

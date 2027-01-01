@@ -154,6 +154,9 @@ func is_night_at(pos: DVec3) -> bool:
 	return sun_direction().dot(pos.normalized().to_v3()) < -0.05
 
 
+## What the crew members carry to this world, by their computer.
+var guests: Dictionary = {}
+
 ## Universe position where a player starts or wakes up.
 func start_position() -> DVec3:
 	for b in buildings:
@@ -218,6 +221,14 @@ func claim(id: int, token: String) -> bool:
 		players[id] = saved
 		absent.erase(token)
 	players[id].token = token
+	if guests.has(token):
+		# This player flew here with the host. They stand at the camp.
+		var p: Dictionary = players[id]
+		for key: String in guests[token]:
+			p[key] = guests[token][key]
+		p.pos = _start_for(id)
+		p.warps = int(p.warps) + 1
+		guests.erase(token)
 	return true
 
 
@@ -1278,7 +1289,7 @@ func snapshot(for_save: bool = false) -> Dictionary:
 	var dropped: Array = []
 	for pack in packs:
 		dropped.append([pack.pos.to_array(), pack.inventory.duplicate()])
-	return {"burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
+	return {"world": world, "burr": [burr_progress, burr_ready], "building": building.snapshot(), "packs": dropped, "skitters": skitters.snapshot(), "hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(), "combed": combed.duplicate(), "clock": clock, "players": list, "harvested": harvested.duplicate(), "buildings": built,
 		"repaired": repaired.duplicate(), "pods": pods_ready.duplicate(), "ship": ship_pos.to_array(),
 		"creature": creature.snapshot()}
 
@@ -1289,7 +1300,7 @@ func motion_snapshot() -> Dictionary:
 	for id in players:
 		var p: Dictionary = players[id]
 		where[id] = [p.pos.to_array(), p.face, p.gliding, p.climbing, p.riding]
-	return {"clock": clock, "burr": burr_progress, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
+	return {"world": world, "clock": clock, "burr": burr_progress, "creature": creature.snapshot(), "skitters": skitters.snapshot(),
 			"hoppers": hoppers.snapshot(), "wildlife": wildlife.herd_snapshot(), "wreck": wreck.snapshot(),
 		"players": where}
 

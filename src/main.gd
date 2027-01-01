@@ -16,6 +16,8 @@ static var lost_message := ""
 static var skip_menu := false
 ## Set during a flight to another world: {"world", "bag"}.
 static var arriving: Dictionary = {}
+## A client that follows the host to another world: {"address", "world"}.
+static var rejoin: Dictionary = {}
 ## The save file of the home world. `save_path` is the file of this world.
 var base_save := ""
 
@@ -70,6 +72,7 @@ var _surveys: Array[Node3D] = []
 var _skitters: Array[Node3D] = []
 var _return_held := 0.0
 var _loading: Label
+var _leaving := false
 var _loading_words := "Landing on %s..."
 ## Frames that the finished world has been drawn behind the loading cover.
 var _shown_frames := 0
@@ -91,19 +94,22 @@ func _ready() -> void:
 	if not tool_run and DisplayServer.get_name() != "headless":
 		settings_path = Settings.DEFAULT_PATH
 		settings.read(settings_path)
+	var following := rejoin
+	rejoin = {}
 	if input_override == null and not args.has("shots") and not args.has("bench") \
-			and not (args.has("join") and lost_message == ""):
+			and following.is_empty() and not (args.has("join") and lost_message == ""):
 		save_path = SaveGame.DEFAULT_PATH
 	if save_path != "":
 		base_save = save_path
 	var world := Travel.HOME
-	# Co-op is only on the home world.
 	if base_save != "" and not args.has("new") and not args.has("host") and not args.has("join"):
 		world = SaveGame.read_world(base_save)
-	elif base_save != "" and args.has("new"):
+	elif base_save != "" and args.has("new") and arriving.is_empty():
 		SaveGame.forget_worlds(base_save)
 	if not arriving.is_empty():
 		world = arriving.world
+	if not following.is_empty():
+		world = following.world
 	sim = GameSim.create(world)
 	if base_save != "":
 		save_path = SaveGame.world_path(base_save, world)
@@ -112,7 +118,11 @@ func _ready() -> void:
 	add_child(net)
 	if DisplayServer.get_name() != "headless":
 		net.identity = NetSession.stored_identity()
-	if args.has("host"):
+	if not following.is_empty():
+		var err := net.join(following.address)
+		if err != OK:
+			push_error("Cannot join: %s" % error_string(err))
+	elif args.has("host") or arriving.get("host", false):
 		var err := net.host()
 		if err != OK:
 			push_error("Cannot host: %s" % error_string(err))
@@ -121,6 +131,7 @@ func _ready() -> void:
 		if err != OK:
 			push_error("Cannot join: %s" % error_string(err))
 	net.lost.connect(_on_host_lost)
+	net.moved.connect(_on_host_moved)
 	sim.add_player(net.local_id())
 	sim.event.connect(func(id: int, text: String) -> void:
 		if id == net.local_id():
@@ -170,15 +181,18 @@ func _ready() -> void:
 	_setup_elder()
 	landmark_view.setup(sim, origin)
 	add_child(landmark_view)
-	_setup_loading()
+	_setup_loading(not arriving.is_empty() or not following.is_empty())
 	_setup_menu()
 	var flew := not arriving.is_empty()
 	var loaded := (flew or not args.has("new")) and load_game()
 	if flew:
+		sim.guests = arriving.get("guests", {})
 		_arrive()
 	menu.has_save = loaded
 	if flew:
 		hud.show_message("You are over %s." % sim.planet.config.name)
+	elif not following.is_empty():
+		hud.show_message("You arrived on %s with the crew." % sim.planet.config.name)
 	elif loaded:
 		hud.show_message("Game loaded.")
 	else:
@@ -193,13 +207,14 @@ func _ready() -> void:
 	elif args.has("bench"):
 		add_child(load("res://tools/bench.gd").new())
 	elif DisplayServer.get_name() != "headless":
-		if skip_menu or args.has("no-menu") or args.has("join") or args.has("host"):
+		if skip_menu or not following.is_empty() or args.has("no-menu") or args.has("join") \
+				or args.has("host"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
 			menu.open("start")
 		skip_menu = false
 		_apply_settings()
-	if loaded or flew or settings.values.taught or tool_run:
+	if loaded or flew or not following.is_empty() or settings.values.taught or tool_run:
 		tutorial.step = Tutorial.STEPS.size()
 
 
@@ -218,20 +233,47 @@ func _arrive() -> void:
 	save_game()
 
 
-## Fly the ship to another world. The game loads that world.
+## Fly the ship to another world. The game loads that world. In co-op the
+## host flies, and the whole crew goes.
 func travel(to: String) -> void:
-	if net.active:
-		hud.show_message("Travel between worlds works only in solo play for now.")
+	if net.is_client():
+		hud.show_message("Only the host can choose a world.")
 		return
-	if not sim.pay_flight(net.local_id(), to):
+	if _leaving or not sim.pay_flight(net.local_id(), to):
 		hud.show_message("You cannot fly there. Another star needs 1 fuel cell.")
 		return
-	arriving = {"world": to, "bag": Travel.pack(sim, net.local_id())}
+	arriving = {"world": to, "bag": Travel.pack(sim, net.local_id()), "host": net.active}
+	if net.active:
+		arriving.guests = _crew_bags()
 	save_game()
 	if base_save != "":
 		SaveGame.write_world(base_save, to)
 	skip_menu = true
-	get_tree().reload_current_scene.call_deferred()
+	if net.active:
+		# The clients must hear it before this world closes.
+		_leaving = true
+		net.fly(to)
+		get_tree().create_timer(0.5).timeout.connect(get_tree().reload_current_scene)
+	else:
+		get_tree().reload_current_scene.call_deferred()
+
+
+## What each crew member takes along, by their computer.
+func _crew_bags() -> Dictionary:
+	var out := {}
+	for id: int in sim.players:
+		var token: String = sim.players[id].get("token", "")
+		if id != net.local_id() and token != "":
+			out[token] = Travel.pack(sim, id).player
+	return out
+
+
+## The host is on another world. Load it, then join again.
+func _on_host_moved(world: String) -> void:
+	rejoin = {"address": net.address, "world": world}
+	net.close()
+	# The host needs a moment to close its old world.
+	get_tree().create_timer(1.5).timeout.connect(get_tree().reload_current_scene)
 
 
 ## Go back to the own game. A client never saves the world of the host.
@@ -571,12 +613,6 @@ func _on_menu(command: String, argument: String) -> void:
 			save_path = ""
 			skip_menu = true
 			get_tree().reload_current_scene()
-		"host" when sim.world != Travel.HOME:
-			hud.show_message("Fly home to Teyra to play together.")
-			_close_menu()
-		"join" when sim.world != Travel.HOME:
-			hud.show_message("Fly home to Teyra to play together.")
-			_close_menu()
 		"host":
 			var err := net.host()
 			if err != OK:
@@ -884,7 +920,7 @@ func _context(input: PlayerInput) -> void:
 		if sim.planet.altitude(player.upos) <= float(sim.flight_config.exit_max_height_m):
 			prompt = "%s: leave the Lark" % use
 			action = {"type": "leave"}
-		elif sim.can_travel(net.local_id()):
+		elif sim.can_travel(net.local_id()) and not net.is_client():
 			prompt = "%s: open the star map" % use
 			action = {"type": "travel"}
 	elif player.mode == "ride":
@@ -1109,7 +1145,7 @@ func _hold_to_return(dt: float) -> void:
 
 
 ## Covers the first terrain build, so the player does not see it arrive.
-func _setup_loading() -> void:
+func _setup_loading(flying: bool) -> void:
 	if input_override != null or DisplayServer.get_name() == "headless":
 		return
 	_loading = Label.new()
@@ -1121,7 +1157,7 @@ func _setup_loading() -> void:
 	_loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_loading.add_theme_font_size_override("font_size", 28)
 	# A flight shows the warp instead of a still screen.
-	if not arriving.is_empty():
+	if flying:
 		var warp := WarpCover.new()
 		warp.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cover.add_child(warp)

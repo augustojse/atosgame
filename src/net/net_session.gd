@@ -11,11 +11,15 @@ const FULL_INTERVAL := 0.5
 
 ## The host is gone, or it was never reached. Only a client gets this.
 signal lost(reached: bool)
+## The host is on another world. A client must load it and join again.
+signal moved(world: String)
 
 var sim: GameSim
 var active := false
 ## Names this computer to a host, so that it gets its things back.
 var identity := ""
+## The host that this client joined.
+var address := ""
 
 var _timer := 0.0
 var _full_timer := FULL_INTERVAL
@@ -35,17 +39,27 @@ func host(port: int = PORT) -> Error:
 	return OK
 
 
-func join(address: String, port: int = PORT) -> Error:
+func join(to: String, port: int = PORT) -> Error:
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, port)
+	var err := peer.create_client(to, port)
 	if err != OK:
 		return err
+	address = to
 	multiplayer.multiplayer_peer = peer
 	multiplayer.server_disconnected.connect(_on_lost.bind(true))
 	multiplayer.connection_failed.connect(_on_lost.bind(false))
 	multiplayer.connected_to_server.connect(_on_connected)
 	active = true
 	return OK
+
+
+## The host flies to another world, so every client must go there too.
+func fly(world: String) -> void:
+	if not active or not multiplayer.is_server():
+		return
+	# Nobody joins a world that is about to close.
+	multiplayer.multiplayer_peer.refuse_new_connections = true
+	_client_fly.rpc(world)
 
 
 ## Close the connection, so that the next game starts alone.
@@ -74,8 +88,7 @@ static func stored_identity(path: String = "user://identity.txt") -> String:
 
 
 func _on_connected() -> void:
-	if identity != "":
-		_server_hello.rpc_id(1, identity)
+	_server_hello.rpc_id(1, identity, sim.world)
 
 
 func _on_peer_connected(id: int) -> void:
@@ -136,8 +149,11 @@ func _connected() -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _server_hello(token: String) -> void:
+func _server_hello(token: String, world: String) -> void:
 	if multiplayer.is_server() and token.length() <= 64:
+		if world != sim.world:
+			_client_fly.rpc_id(multiplayer.get_remote_sender_id(), sim.world)
+			return
 		sim.claim(multiplayer.get_remote_sender_id(), token)
 		_full_timer = FULL_INTERVAL
 
@@ -174,9 +190,17 @@ func _client_message(text: String) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _client_motion(state: Dictionary) -> void:
-	sim.apply_motion(state, local_id())
+	if state.world == sim.world:
+		sim.apply_motion(state, local_id())
 
 
 @rpc("authority", "call_remote", "reliable")
 func _client_state(state: Dictionary) -> void:
-	sim.apply_snapshot(state, local_id())
+	if state.world == sim.world:
+		sim.apply_snapshot(state, local_id())
+
+
+@rpc("authority", "call_remote", "reliable")
+func _client_fly(world: String) -> void:
+	if Galaxy.exists(world):
+		moved.emit(world)
