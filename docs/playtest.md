@@ -86,6 +86,7 @@ Play for more than 5 minutes. The numbers are in `data/weather.json`.
 Open the star map. Visit Vesh and one world of another star.
 - Does each world feel different? What must be more different?
 - Is 1 fuel cell a good price for a flight to another star?
+- Climb an Orrun on 2 different worlds. Are the giants different enough? Does the climb work on 4 and 8 legs?
 - With a second person: fly to another world as host. Do both of you arrive with your packs?
 - Read a garden stone on each of the 3 far stars, then visit Nhal. Is the goal clear? Is it too short?
 

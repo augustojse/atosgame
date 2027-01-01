@@ -1,11 +1,13 @@
 class_name CreatureView
 extends Node3D
-## The Orrun model and its animation: six legs with two-bone IK and a tripod
+## The Orrun model and its animation: legs with two-bone IK and an alternating
 ## gait, a head that looks at the player, a swaying tail and warning plates.
+## Each world has its own shape and colors, see Giants.
 
 signal foot_landed(pos: DVec3)
 
-const HIP_Z := [-15.0, 0.0, 15.0]
+## Where the leg pairs stand along the body, by the number of legs.
+const HIP_Z := {4: [-13.0, 13.0], 6: [-15.0, 0.0, 15.0], 8: [-16.0, -5.5, 5.5, 16.0]}
 const HIP_X := 7.5
 const HIP_Y := -3.0
 const UPPER := 17.0
@@ -17,6 +19,7 @@ var creature: CreatureSim
 var feet: Array[DVec3] = []
 
 var _legs: Array = []
+var _look: Dictionary = {}
 var _body := Node3D.new()
 var _neck := Node3D.new()
 var _head := Node3D.new()
@@ -33,17 +36,19 @@ var _time := 0.0
 func setup(game: GameSim) -> void:
 	sim = game
 	creature = game.creature
+	_look = creature.config.look
 	add_child(_body)
 	var mat := LowPoly.material(1.4)
 	_build_body(mat)
-	for i in 6:
+	var hips: Array = HIP_Z[int(_look.legs)]
+	for i in int(_look.legs):
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var row := i >> 1
-		var leg := {"side": side, "z": HIP_Z[row], "group": (row + i % 2) % 2,
+		var leg := {"side": side, "z": hips[row], "group": (row + i % 2) % 2,
 			"t": 1.0, "from": null, "to": null}
 		for part in ["upper", "lower"]:
 			var m := LowPoly.new()
-			var skin := Color(0.36, 0.34, 0.50)
+			var skin := _color("skin")
 			if part == "upper":
 				m.tube(Vector3.ZERO, Vector3(0, -UPPER, 0), 3.0, 1.7, 7, skin)
 				m.blob(Vector3.ZERO, Vector3(3.3, 3.3, 3.3), skin)
@@ -52,7 +57,7 @@ func setup(game: GameSim) -> void:
 				m.blob(Vector3.ZERO, Vector3(2.0, 2.0, 2.0), skin)
 				m.blob(Vector3(0, -LOWER + 0.6, 0), Vector3(2.6, 1.3, 2.6), skin.darkened(0.3))
 				for k in 6:
-					m.blob(Vector3(0, -2.5 * k - 2.0, 1.6), Vector3(0.6, 0.5, 0.6), Color(0.45, 0.72, 0.36))
+					m.blob(Vector3(0, -2.5 * k - 2.0, 1.6), Vector3(0.6, 0.5, 0.6), _color("moss").lightened(0.15))
 			leg[part] = m.instance(mat, self)
 		_legs.append(leg)
 		feet.append(_home(leg))
@@ -64,9 +69,9 @@ func _build_body(mat: Material) -> void:
 	var half_w := float(creature.config.deck_half_width_m) + 2.0
 	var half_l := float(creature.config.deck_half_length_m) + 6.0
 	var m := LowPoly.new()
-	var back := Color(0.30, 0.50, 0.40)
-	var flank := Color(0.38, 0.36, 0.54)
-	var belly := Color(0.66, 0.56, 0.62)
+	var back := _color("back")
+	var flank := _color("flank")
+	var belly := _color("belly")
 	var nx := 9
 	var nz := 16
 	for j in nz:
@@ -97,18 +102,15 @@ func _build_body(mat: Material) -> void:
 		var z := rng.randf_range(-19.0, 19.0)
 		var at := _top(x, z)
 		if i % 9 == 0:
-			var shrub := LowPoly.new()
-			shrub.tube(Vector3.ZERO, Vector3(0, 2.6, 0), 0.25, 0.1, 5, Color(0.30, 0.22, 0.30))
-			shrub.blob(Vector3(0, 3.0, 0), Vector3(1.4, 0.8, 1.4), Color(0.56, 0.30, 0.70))
 			var node := Node3D.new()
 			node.position = at
-			shrub.instance(mat, node)
+			_growth().instance(mat, node)
 			_body.add_child(node)
 			_tall.append([node, [Vector3(0, 3.0, 0), Vector3(0, 1.6, 0)], 1.5])
 		elif i % 4 == 0:
-			m.blob(at + Vector3(0, 0.3, 0), Vector3(0.25, 0.35, 0.25), Color(0.55, 0.95, 0.90, 0.2), 5, 3)
+			m.blob(at + Vector3(0, 0.3, 0), Vector3(0.25, 0.35, 0.25), Color(_color("glow"), 0.2), 5, 3)
 		else:
-			m.blob(at, Vector3(0.9, 0.35, 0.9), Color(0.30, 0.62, 0.34), 6, 3)
+			m.blob(at, Vector3(0.9, 0.35, 0.9), _color("moss"), 6, 3)
 	m.instance(mat, _body)
 
 	_build_task(mat)
@@ -126,7 +128,7 @@ func _build_body(mat: Material) -> void:
 	for i in 7:
 		var plate := Node3D.new()
 		var pm := LowPoly.new()
-		pm.tube(Vector3(0, -0.5, 0), Vector3(0, 3.0, 0.8), 1.3, 0.05, 4, Color(0.80, 0.55, 0.50))
+		pm.tube(Vector3(0, -0.5, 0), Vector3(0, 3.0, 0.8), 1.3, 0.05, 4, _color("plate"))
 		pm.instance(mat, plate)
 		plate.position = _top(0.0, -18.0 + 6.0 * i)
 		_body.add_child(plate)
@@ -136,31 +138,64 @@ func _build_body(mat: Material) -> void:
 	_neck.position = Vector3(0, 0, -half_l + 2.0)
 	_body.add_child(_neck)
 	var neck := LowPoly.new()
-	neck.tube(Vector3.ZERO, Vector3(0, 7, -13), 3.8, 2.2, 8, flank)
+	var neck_end := Vector3(0, 7, -13) * float(_look.neck)
+	neck.tube(Vector3.ZERO, neck_end, 3.8, 2.2, 8, flank)
 	neck.instance(mat, _neck)
-	_head.position = Vector3(0, 7, -13)
+	_head.position = neck_end
 	_neck.add_child(_head)
 	var head := LowPoly.new()
 	head.blob(Vector3(0, 0.5, -2.5), Vector3(3.0, 2.3, 4.2), flank.lightened(0.08), 8, 5)
 	for side: float in [-1.0, 1.0]:
 		head.blob(Vector3(side * 2.5, 1.4, -3.2), Vector3(0.6, 0.6, 0.6), Color(1.0, 0.85, 0.35, 0.05), 6, 4)
-		head.tube(Vector3(side * 1.5, 2.0, -1.0), Vector3(side * 4.5, 7.0, 1.5), 0.6, 0.05, 5, Color(0.85, 0.75, 0.80))
+		var horn := _color("belly").lightened(0.3)
+		if _look.head == "horns":
+			head.tube(Vector3(side * 1.5, 2.0, -1.0), Vector3(side * 4.5, 7.0, 1.5), 0.6, 0.05, 5, horn)
+		elif _look.head == "tusks":
+			head.tube(Vector3(side * 1.8, -0.8, -4.0), Vector3(side * 3.6, -3.5, -9.0), 0.8, 0.05, 5, horn)
+	if _look.head == "crest":
+		for i in 5:
+			head.tube(Vector3(0, 1.8, -4.0 + 1.3 * i), Vector3(0, 4.5 + 0.9 * i, -2.5 + 1.8 * i),
+					0.5, 0.03, 4, _color("crown"))
 	head.instance(mat, _head)
 
 	var parent: Node3D = _body
 	var at := Vector3(0, 0, half_l - 2.0)
-	for i in 4:
+	var bones := int(_look.tail)
+	for i in bones:
 		var bone := Node3D.new()
 		bone.position = at
 		parent.add_child(bone)
 		var tm := LowPoly.new()
-		tm.tube(Vector3.ZERO, Vector3(0, -1.0, 6.5), 3.0 - i * 0.7, 2.3 - i * 0.7, 7, flank)
-		if i == 3:
-			tm.blob(Vector3(0, -1.0, 7.0), Vector3(1.0, 1.0, 1.4), Color(0.55, 0.95, 0.90, 0.1), 6, 4)
+		var thick := 3.0 - i * 2.8 / bones
+		tm.tube(Vector3.ZERO, Vector3(0, -1.0, 6.5), thick, thick - 2.8 / bones, 7, flank)
+		if i == bones - 1:
+			tm.blob(Vector3(0, -1.0, 7.0), Vector3(1.0, 1.0, 1.4), Color(_color("glow"), 0.1), 6, 4)
 		tm.instance(mat, bone)
 		_tail.append(bone)
 		parent = bone
 		at = Vector3(0, -1.0, 6.5)
+
+
+func _color(part: String) -> Color:
+	var c: Array = _look[part]
+	return Color(c[0], c[1], c[2])
+
+
+## One tall plant on the back: a shrub, a crystal spire or a wide cap.
+func _growth() -> LowPoly:
+	var m := LowPoly.new()
+	var stem := _color("skin").darkened(0.25)
+	match str(_look.growth):
+		"spires":
+			m.tube(Vector3.ZERO, Vector3(0, 3.8, 0), 0.7, 0.03, 4, _color("crown"))
+			m.tube(Vector3.ZERO, Vector3(0.9, 2.2, 0.3), 0.4, 0.02, 4, _color("crown").darkened(0.2))
+		"caps":
+			m.tube(Vector3.ZERO, Vector3(0, 3.0, 0), 0.4, 0.3, 5, stem)
+			m.blob(Vector3(0, 3.1, 0), Vector3(1.8, 0.45, 1.8), _color("crown"))
+		_:
+			m.tube(Vector3.ZERO, Vector3(0, 2.6, 0), 0.25, 0.1, 5, stem)
+			m.blob(Vector3(0, 3.0, 0), Vector3(1.4, 0.8, 1.4), _color("crown"))
+	return m
 
 
 ## The burr near the tail and the soft moss near the head, where two players work.
@@ -264,7 +299,7 @@ func update(dt: float, origin: DVec3, look_target: DVec3) -> void:
 	# Secondary motion: neck, head, tail.
 	var graze := 1.0 if creature.state == "grazing" or creature.state == "drinking" else 0.0
 	_neck.rotation.x = lerp_angle(_neck.rotation.x, -1.35 * graze + sin(_time * 0.7) * 0.05, dt * 0.8)
-	var to_player := basis.inverse() * look_target.sub(body_pos).to_v3() - Vector3(0, 7, -38)
+	var to_player := basis.inverse() * look_target.sub(body_pos).to_v3() - Vector3(0, 7.0 * float(_look.neck), -25.0 - 13.0 * float(_look.neck))
 	var yaw := 0.0
 	var pitch := 0.0
 	if to_player.length() < 90.0 and graze == 0.0:
